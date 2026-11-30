@@ -705,6 +705,35 @@ namespace Bizsol_ESMS.Controllers
         }
 
         [HttpGet]
+        public IActionResult PrintGatePassMaster(string Code, string UserName, string AuthKey)
+        {
+            JObject data = JObject.Parse(AuthKey);
+            string connectionString = data["DefultMysqlTemp"]?.ToString();
+
+            DataSet ds = new DataSet();
+            using (MySqlConnection conn = new MySqlConnection(connectionString))
+            {
+                conn.Open();
+                using (MySqlCommand cmd = new MySqlCommand("USP_PrintGatePassMaster", conn))
+                {
+                    cmd.CommandType = CommandType.StoredProcedure;
+                    cmd.Parameters.AddWithValue("p_Code", Code);
+                    using (MySqlDataAdapter adapter = new MySqlDataAdapter(cmd))
+                    {
+                        adapter.Fill(ds);
+                    }
+                }
+            }
+            string reportPath = Path.Combine(Directory.GetCurrentDirectory(), "Reports", "PrintGatePassMaster.rdlc");
+            LocalReport report = new LocalReport();
+            report.ReportPath = reportPath;
+            report.DataSources.Add(new ReportDataSource("PrintGatePassMaster", ds.Tables[0]));
+            SetGatePassPrintParameters(report, UserName);
+            byte[] pdf = report.Render("PDF");
+            return File(pdf, "application/pdf", "GatePass.pdf");
+        }
+
+        [HttpGet]
         public IActionResult PrintRetailerReplacementIn(string Code, string UserName, string AuthKey)
         {
             JObject data = JObject.Parse(AuthKey);

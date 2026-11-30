@@ -1,0 +1,565 @@
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+<link href="~/assets/css/filter.css" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="~/assets/js/blockui.js"></script>
+<link href="~/assets/css/loader.css" rel="stylesheet" />
+<style>
+    #txtGatePassNo.gp-entry-no-auto:disabled {
+        background-color: #e9ecef !important;
+        cursor: default;
+        opacity: 1;
+        color: #6c757d;
+    }
+    #txtGatePassNo.gp-entry-no-auto:disabled::placeholder {
+        color: #adb5bd;
+        opacity: 1;
+    }
+    #txtGatePassNo.gp-entry-no-auto.gp-entry-no-filled:disabled {
+        color: #212529;
+        background-color: #e9ecef !important;
+    }
+    #txtCreatepage #tblGatePassDetailTotals .gp-totals-row td {
+        border-top: 1px solid #dee2e6;
+        padding-top: 0.35rem;
+        vertical-align: middle;
+    }
+    #txtCreatepage #tblGatePassDetailTotals .gp-totals-label {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #495057;
+    }
+    #txtCreatepage #tblGatePassDetailTotals .gp-totals-value {
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: #212529;
+    }
+    #tblGatePassDetail .txtQty,
+    #tblGatePassDetail .txtMRP,
+    #tblGatePassDetail .txtValue {
+        text-align: right;
+    }
+    #txtCreatepage {
+        --gp-field-border: var(--esms-border-ui, #64748b);
+    }
+    /* Item grid: header outline — theme grid line + green accent (same as other lists) */
+    #layout-wrapper.esms-profenna .esms-main-panel #txtCreatepage #tblGatePassDetail thead.gp-detail-header th {
+        border: 1px solid var(--webiz-grid-line, #e8ebf2) !important;
+        border-bottom: 2px solid var(--webiz-green, #3ecfa3) !important;
+        background: var(--webiz-grid-head-bg, #f4f6fb) !important;
+        background-image: none !important;
+        color: var(--webiz-grid-head-fg, #5c6378) !important;
+        font-weight: 600;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+        vertical-align: middle;
+        text-align: left !important;
+    }
+    #layout-wrapper.esms-profenna .esms-main-panel #txtCreatepage #tblGatePassDetail thead.gp-detail-header th:first-child {
+        border-top-left-radius: 10px;
+    }
+    #layout-wrapper.esms-profenna .esms-main-panel #txtCreatepage #tblGatePassDetail thead.gp-detail-header th:last-child {
+        border-top-right-radius: 10px;
+    }
+    #txtCreatepage .gp-detail-grid-shell {
+        border: 1px solid var(--webiz-grid-line, #e8ebf2);
+        border-radius: 10px;
+        background: #fff;
+        overflow: hidden;
+    }
+    #txtCreatepage .gp-detail-grid-scroll {
+        overflow-x: auto;
+        overflow-y: auto;
+        max-height: min(220px, 38vh);
+    }
+    #txtCreatepage .gp-detail-grid-scroll thead.gp-detail-header th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+    }
+    #txtCreatepage .gp-detail-grid-foot {
+        border-top: 1px solid var(--webiz-grid-line, #e8ebf2);
+        padding: 0.35rem 0.45rem 0.45rem;
+        background: #fafbfd;
+    }
+    #txtCreatepage .gp-detail-grid-foot-actions {
+        margin-bottom: 0.35rem;
+    }
+    #txtCreatepage #tblGatePassDetailTotals {
+        table-layout: fixed;
+        width: 100%;
+        margin-bottom: 0;
+    }
+    #txtCreatepage #tblGatePassDetailTotals td {
+        border: none;
+        padding: 0.35rem 0.45rem;
+        vertical-align: middle;
+    }
+    #txtCreatepage #tblGatePassDetail {
+        table-layout: fixed;
+        width: 100%;
+    }
+    #txtCreatepage #tblGatePassDetail tbody td {
+        border-color: var(--webiz-grid-line, #e8ebf2);
+        vertical-align: middle;
+        padding: 0.35rem 0.45rem;
+        overflow: hidden;
+    }
+    #txtCreatepage #tblGatePassDetail .form-control-sm {
+        border: 1px solid var(--gp-field-border) !important;
+        border-radius: 8px;
+        box-shadow: none !important;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        min-height: var(--gp-control-h, calc(1.5em + 0.44rem + 2px)) !important;
+        height: var(--gp-control-h, calc(1.5em + 0.44rem + 2px));
+        white-space: nowrap;
+    }
+    #txtCreatepage #tblGatePassDetail .txtItemCode,
+    #txtCreatepage #tblGatePassDetail .txtItemName,
+    #txtCreatepage #tblGatePassDetail .txtQty,
+    #txtCreatepage #tblGatePassDetail .txtMRP {
+        overflow-x: auto;
+        overflow-y: hidden;
+    }
+    #txtCreatepage #tblGatePassDetail .txtValue {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    #txtCreatepage #tblGatePassDetailTotals .gp-totals-value {
+        display: inline-block;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        vertical-align: bottom;
+    }
+    #txtCreatepage #tblGatePassDetail .txtValue:disabled {
+        background-color: #f1f5f9 !important;
+        opacity: 1;
+    }
+    #frmGatePass {
+        position: relative;
+    }
+    #frmGatePass .gp-ac-honeypot {
+        position: absolute;
+        left: -9999px;
+        width: 0;
+        height: 0;
+        opacity: 0;
+        pointer-events: none;
+        border: 0;
+        padding: 0;
+        margin: 0;
+    }
+    .gp-manual-party-check {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        min-height: 1.35rem;
+        padding-left: 0;
+    }
+    .gp-manual-party-check .form-check-input {
+        float: none;
+        margin: 0 !important;
+        width: 0.95rem;
+        height: 0.95rem;
+        flex-shrink: 0;
+        vertical-align: middle;
+        border: 1.5px solid #000 !important;
+        box-shadow: none;
+    }
+    .gp-manual-party-check .form-check-input:focus {
+        border-color: #000 !important;
+        box-shadow: 0 0 0 0.15rem rgba(0, 0, 0, 0.15);
+    }
+    .gp-manual-party-check .form-check-input:checked {
+        background-color: #0d6efd;
+        border-color: #000 !important;
+    }
+    .gp-manual-party-check .form-check-label {
+        margin: 0;
+        padding-left: 0;
+        line-height: 1.2;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: #495057;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+    /* Gate Pass entry: one control height for text inputs and Select2 dropdowns */
+    #layout-wrapper.esms-profenna .esms-main-panel #txtCreatepage {
+        --gp-control-h: calc(1.5em + 0.44rem + 2px);
+    }
+    #layout-wrapper.esms-profenna .esms-main-panel #txtCreatepage .row.g-2 > .gp-form-field {
+        display: flex;
+        flex-direction: column;
+    }
+    #layout-wrapper.esms-profenna .esms-main-panel #txtCreatepage .gp-form-label-band {
+        flex: 0 0 auto;
+        min-height: 2.35rem;
+        margin-bottom: 0.25rem !important;
+        display: flex;
+        align-items: flex-end;
+        gap: 0.35rem;
+    }
+    #layout-wrapper.esms-profenna .esms-main-panel #txtCreatepage .gp-form-label-band--simple {
+        justify-content: flex-start;
+    }
+    #layout-wrapper.esms-profenna .esms-main-panel #txtCreatepage .gp-form-label-band--party {
+        justify-content: space-between;
+        flex-wrap: nowrap;
+    }
+    #layout-wrapper.esms-profenna .esms-main-panel #txtCreatepage .gp-form-label-band--party > label {
+        flex: 0 1 auto;
+        min-width: 0;
+    }
+    #layout-wrapper.esms-profenna .esms-main-panel #txtCreatepage .gp-form-label-band--party .gp-manual-party-check {
+        flex: 0 0 auto;
+        max-width: 55%;
+    }
+    #layout-wrapper.esms-profenna .esms-main-panel #txtCreatepage .gp-form-label-band label {
+        margin-bottom: 0 !important;
+    }
+    #layout-wrapper.esms-profenna .esms-main-panel #txtCreatepage .gp-form-control-slot {
+        flex: 0 0 auto;
+        width: 100%;
+        min-height: var(--gp-control-h);
+    }
+    #layout-wrapper.esms-profenna .esms-main-panel #txtCreatepage .form-control-sm {
+        min-height: var(--gp-control-h) !important;
+        height: var(--gp-control-h);
+        padding: 0.22rem 0.5rem !important;
+        line-height: 1.5;
+        font-size: 0.8125rem;
+        box-sizing: border-box;
+    }
+    #layout-wrapper.esms-profenna .esms-main-panel #txtCreatepage input[type="date"].form-control-sm {
+        line-height: 1.5;
+    }
+    #layout-wrapper.esms-profenna .esms-main-panel #txtCreatepage .select2-container {
+        width: 100% !important;
+        display: block;
+    }
+    #layout-wrapper.esms-profenna .esms-main-panel #txtCreatepage .select2-container--default .select2-selection--single {
+        min-height: var(--gp-control-h) !important;
+        height: var(--gp-control-h) !important;
+        padding: 0.22rem 0.5rem !important;
+        border: 1px solid var(--esms-border-ui, #64748b) !important;
+        border-radius: 8px !important;
+        display: flex !important;
+        align-items: center !important;
+        box-sizing: border-box;
+    }
+    #layout-wrapper.esms-profenna .esms-main-panel #txtCreatepage .select2-container--default .select2-selection--single .select2-selection__rendered {
+        line-height: 1.5 !important;
+        padding-left: 0 !important;
+        font-size: 0.8125rem;
+        font-weight: 500;
+        color: var(--esms-text-strong, #212529);
+    }
+    #layout-wrapper.esms-profenna .esms-main-panel #txtCreatepage .select2-container--default .select2-selection--single .select2-selection__arrow {
+        height: 100% !important;
+        top: 0 !important;
+        transform: none !important;
+    }
+</style>
+
+<section class="breadcrumbs1" id="txtheaderdiv" style="display:none">
+    <div class="container-fluid">
+        <div class="fix-header">
+            <div class="row">
+                <div class="col-md-6 col-6">
+                    <div class="icon-tab">
+                        <a class="btn-icon me-1" onclick="Save()" id="txtbtnSave" title="Save"><i class='bx bx-save'></i></a>
+                        <a class="btn-icon btn-danger" id="btnBack" onclick="BackMaster()" title="Back"><i class='bx bx-arrow-back'></i></a>
+                    </div>
+                </div>
+                <div class="col-md-6 col-6">
+                    <div id="tab1" class="tabSec tab active">NEW</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="container">
+    <div class="table mt-3" id="txtListpage">
+        <div class="row">
+            <div class="col-sm-12 text-end">
+                <button type="button" class="btn btn-success btn-height" title="CREATE NEW" onclick="CreateGatePass()">CREATE NEW</button>
+            </div>
+        </div>
+        <div class="card-body mt-2" id="txtGatePassTable">
+            <div class="table-wrapper fixed-height-table">
+                <table id="table" class="fixed-width-table table">
+                    <thead id="table-header"></thead>
+                    <tbody id="table-body"></tbody>
+                </table>
+            </div>
+            <div class="paginator" id="paginator-table"></div>
+        </div>
+    </div>
+
+    <div id="txtCreatepage" style="display:none;">
+        <div class="card shadow-sm" style="background-color:#e9e9ef">
+            <form id="frmGatePass" autocomplete="off" onsubmit="return false;">
+                <input type="text" class="gp-ac-honeypot" tabindex="-1" aria-hidden="true" autocomplete="off" />
+                <input type="password" class="gp-ac-honeypot" tabindex="-1" aria-hidden="true" autocomplete="new-password" />
+            <div class="tabs">
+                <div class="row p-2">
+                    <div class="col-md-12">
+                        <div class="row g-2">
+                            <div class="col-md-3 col-sm-6 gp-form-field">
+                                <div class="gp-form-label-band gp-form-label-band--simple">
+                                    <label for="txtGatePassNo" class="col-form-label-sm fw-bold mb-0">Gate Pass No</label>
+                                </div>
+                                <div class="gp-form-control-slot">
+                                    <input type="hidden" id="hfCode" value="0" />
+                                    <input type="text" id="txtGatePassNo" class="form-control form-control-sm box_border gp-entry-no-auto"
+                                           autocomplete="off" placeholder="Auto Generated" disabled readonly />
+                                </div>
+                            </div>
+                            <div class="col-md-3 col-sm-6 gp-form-field">
+                                <div class="gp-form-label-band gp-form-label-band--simple">
+                                    <label for="txtIssueDate" class="col-form-label-sm fw-bold mb-0">Issue Date <span class="text-danger">*</span></label>
+                                </div>
+                                <div class="gp-form-control-slot">
+                                    <input type="date" id="txtIssueDate" class="form-control form-control-sm box_border" autocomplete="off" />
+                                </div>
+                            </div>
+                            <div class="col-md-3 col-sm-6 gp-form-field">
+                                <div class="gp-form-label-band gp-form-label-band--simple">
+                                    <label for="txtReturnType" class="col-form-label-sm fw-bold mb-0">Return Type <span class="text-danger">*</span></label>
+                                </div>
+                                <div class="gp-form-control-slot">
+                                    <select id="txtReturnType" class="form-control form-control-sm box_border" autocomplete="off"><option value="">Select</option></select>
+                                </div>
+                            </div>
+                            <div class="col-md-3 col-sm-6 gp-form-field">
+                                <div class="gp-form-label-band gp-form-label-band--simple">
+                                    <label for="txtNature" class="col-form-label-sm fw-bold mb-0">Nature <span class="text-danger">*</span></label>
+                                </div>
+                                <div class="gp-form-control-slot">
+                                    <select id="txtNature" class="form-control form-control-sm box_border" autocomplete="off"><option value="">Select</option></select>
+                                </div>
+                            </div>
+                            <div class="col-md-3 col-sm-6 gp-form-field">
+                                <div class="gp-form-label-band gp-form-label-band--party">
+                                    <label for="ddlGpPartyName" class="col-form-label-sm fw-bold mb-0">Party Name <span class="text-danger">*</span></label>
+                                    <div class="form-check gp-manual-party-check mb-0">
+                                        <input type="checkbox" class="form-check-input" id="chkGpManualParty" />
+                                        <label class="form-check-label" for="chkGpManualParty">Manual Party Name</label>
+                                    </div>
+                                </div>
+                                <div class="gp-form-control-slot">
+                                    <div id="gpPartyManualWrap" style="display:none;">
+                                        <input type="text" id="txtGpPartyManualName" name="gp_party_manual"
+                                               class="form-control form-control-sm box_border gp-no-browser-ac" maxlength="255"
+                                               placeholder="Party Name.." autocomplete="off" />
+                                    </div>
+                                    <div id="gpPartySelectWrap">
+                                        <select id="ddlGpPartyName" class="form-control form-control-sm box_border" data-placeholder="Select" autocomplete="off">
+                                            <option value="">Select</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3 col-sm-6 gp-form-field">
+                                <div class="gp-form-label-band gp-form-label-band--simple">
+                                    <label for="txtWarehouse" class="col-form-label-sm fw-bold mb-0">Warehouse <span class="text-danger">*</span></label>
+                                </div>
+                                <div class="gp-form-control-slot">
+                                    <select id="txtWarehouse" class="form-control form-control-sm box_border" autocomplete="off"><option value="">Select</option></select>
+                                </div>
+                            </div>
+                            <div class="col-md-3 col-sm-6 gp-form-field">
+                                <div class="gp-form-label-band gp-form-label-band--simple">
+                                    <label for="txtPersonName" class="col-form-label-sm fw-bold mb-0">Person Name</label>
+                                </div>
+                                <div class="gp-form-control-slot">
+                                    <input type="text" id="txtPersonName" name="gp_person_name" maxlength="100"
+                                           class="form-control form-control-sm box_border gp-no-browser-ac" autocomplete="off" />
+                                </div>
+                            </div>
+                            <div class="col-md-3 col-sm-6 gp-form-field">
+                                <div class="gp-form-label-band gp-form-label-band--simple">
+                                    <label for="txtMobileNo" class="col-form-label-sm fw-bold mb-0">Mobile No.</label>
+                                </div>
+                                <div class="gp-form-control-slot">
+                                    <input type="text" id="txtMobileNo" name="gp_mobile_no" maxlength="10" inputmode="numeric"
+                                           class="form-control form-control-sm box_border gp-mobile gp-no-browser-ac"
+                                           placeholder="10 digits" autocomplete="off" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row px-2 pb-1">
+                    <div class="col-12">
+                        <datalist id="gpItemCodeList"></datalist>
+                        <datalist id="gpItemNameList"></datalist>
+                        <div class="gp-detail-grid-shell">
+                            <div class="table-wrapper gp-detail-grid-scroll">
+                                <table id="tblGatePassDetail" class="table fixed-width-table mb-0">
+                                    <colgroup>
+                                        <col style="width:50px;" />
+                                        <col style="width:22%;" />
+                                        <col style="width:30%;" />
+                                        <col style="width:90px;" />
+                                        <col style="width:100px;" />
+                                        <col style="width:110px;" />
+                                        <col style="width:80px;" />
+                                    </colgroup>
+                                    <thead class="gp-detail-header">
+                                        <tr>
+                                            <th>S.No.</th>
+                                            <th>Item Code <span class="text-danger">*</span></th>
+                                            <th>Item Name <span class="text-danger">*</span></th>
+                                            <th>Quantity <span class="text-danger">*</span></th>
+                                            <th>MRP <span class="text-danger">*</span></th>
+                                            <th>Value</th>
+                                            <th>Delete</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="GatePassDetailData"></tbody>
+                                </table>
+                            </div>
+                            <div class="gp-detail-grid-foot">
+                                <div class="gp-detail-grid-foot-actions">
+                                    <input id="btnAddNewRow" type="button" class="btn btn-primary btn-sm" value="Add New Row" />
+                                </div>
+                                <table id="tblGatePassDetailTotals" class="table fixed-width-table">
+                                    <colgroup>
+                                        <col class="gp-col-sno" />
+                                        <col class="gp-col-item-code" />
+                                        <col class="gp-col-item-name" />
+                                        <col class="gp-col-qty" />
+                                        <col class="gp-col-mrp" />
+                                        <col class="gp-col-value" />
+                                        <col class="gp-col-delete" />
+                                    </colgroup>
+                                    <tbody>
+                                        <tr class="gp-totals-row">
+                                            <td colspan="3"></td>
+                                            <td class="text-end">
+                                                <span class="gp-totals-label">Total Qty</span>
+                                                <span id="lblGpTotalQty" class="gp-totals-value ms-1">0.00</span>
+                                            </td>
+                                            <td></td>
+                                            <td class="text-end">
+                                                <span class="gp-totals-label">Total Amount</span>
+                                                <span id="lblGpTotalAmount" class="gp-totals-value ms-1">0.00</span>
+                                            </td>
+                                            <td></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <input type="hidden" id="txtTotalQty" value="0" />
+                <input type="hidden" id="txtTotalAmount" value="0" />
+                <div class="row g-2 px-2 pb-3 pt-1">
+                    <div class="col-md-3 col-sm-6 gp-form-field">
+                        <div class="gp-form-label-band gp-form-label-band--simple">
+                            <label for="txtRemarks" class="col-form-label-sm fw-bold mb-0">Remarks</label>
+                        </div>
+                        <div class="gp-form-control-slot">
+                            <input type="text" id="txtRemarks" name="gp_remarks" maxlength="255"
+                                   class="form-control form-control-sm box_border gp-no-browser-ac" autocomplete="off" />
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-sm-6 gp-form-field">
+                        <div class="gp-form-label-band gp-form-label-band--simple">
+                            <label for="txtTPName" class="col-form-label-sm fw-bold mb-0">T.P. Name</label>
+                        </div>
+                        <div class="gp-form-control-slot">
+                            <input type="text" id="txtTPName" name="gp_tp_name" maxlength="100"
+                                   class="form-control form-control-sm box_border gp-no-browser-ac" autocomplete="off" />
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-sm-6 gp-form-field">
+                        <div class="gp-form-label-band gp-form-label-band--simple">
+                            <label for="txtVehicleNo" class="col-form-label-sm fw-bold mb-0">Vehicle No.</label>
+                        </div>
+                        <div class="gp-form-control-slot">
+                            <input type="text" id="txtVehicleNo" name="gp_vehicle_no" maxlength="50"
+                                   class="form-control form-control-sm box_border gp-vehicle-upper gp-no-browser-ac"
+                                   style="text-transform:uppercase;" autocomplete="off" />
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-sm-6 gp-form-field">
+                        <div class="gp-form-label-band gp-form-label-band--simple">
+                            <label for="txtGRNo" class="col-form-label-sm fw-bold mb-0">GR No.</label>
+                        </div>
+                        <div class="gp-form-control-slot">
+                            <input type="text" id="txtGRNo" name="gp_gr_no" maxlength="50"
+                                   class="form-control form-control-sm box_border gp-no-browser-ac" autocomplete="off" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Delete confirmation -->
+<div class="modal fade" id="modalGPDelete" tabindex="-1" aria-labelledby="modalGPDeleteLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border:none;border-radius:12px;overflow:hidden;">
+            <div class="modal-header py-2" style="background:#dc3545;">
+                <h5 class="modal-title text-white mb-0" id="modalGPDeleteLabel">
+                    <i class="fa fa-trash me-2"></i>Confirm Delete
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">Are you sure you want to delete gate pass <strong id="lblGPDeleteNo"></strong>?</p>
+                <p class="text-danger small mb-0">
+                    <i class="fa fa-exclamation-triangle me-1"></i>This action cannot be undone.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-height" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger btn-height px-4" onclick="GPConfirmDelete()">
+                    <i class="fa fa-trash me-1"></i>Yes, Delete
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete item (detail grid) -->
+<div class="modal fade" id="modalGPDeleteItem" tabindex="-1" aria-labelledby="modalGPDeleteItemLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border:none;border-radius:12px;overflow:hidden;">
+            <div class="modal-header py-2" style="background:#dc3545;">
+                <h5 class="modal-title text-white mb-0" id="modalGPDeleteItemLabel">
+                    <i class="fa fa-trash me-2"></i>Confirm Delete
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">Are you sure you want to delete item <strong id="lblGPDeleteItem"></strong>?</p>
+                <p class="text-danger small mb-0">
+                    <i class="fa fa-exclamation-triangle me-1"></i>This action cannot be undone.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-height" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger btn-height px-4" onclick="GPConfirmDeleteItem()">
+                    <i class="fa fa-trash me-1"></i>Yes, Delete
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="~/assets/js/filter.js"></script>
+<script src="~/assets/Script/GatePass.js"></script>

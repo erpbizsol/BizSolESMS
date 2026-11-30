@@ -86,7 +86,7 @@
           <Textbox Name="tbPartyLeft">
             <CanGrow>false</CanGrow>
             <Paragraphs>
-              <Paragraph><TextRuns><TextRun><Value>Details of Receiver | Billed to :</Value><Style><FontWeight>Bold</FontWeight><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><LineHeight>11pt</LineHeight></Style></Paragraph>
+              <Paragraph><TextRuns><TextRun><Value>Details Of Receiver | Billed To :</Value><Style><FontWeight>Bold</FontWeight><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><LineHeight>11pt</LineHeight></Style></Paragraph>
               <Paragraph><TextRuns><TextRun><Value>=UCase(First(Fields!PartyName.Value, "PrintCreditNote"))</Value><Style><FontWeight>Bold</FontWeight><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><LineHeight>12pt</LineHeight></Style></Paragraph>
               <Paragraph><TextRuns><TextRun><Value>=First(Fields!PartyAddressDisplay.Value, "PrintCreditNote")</Value><Style><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><LineHeight>11pt</LineHeight></Style></Paragraph>
               <Paragraph><TextRuns><TextRun><Value>=First(Fields!PartyCityNationPin.Value, "PrintCreditNote")</Value><Style><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><LineHeight>11pt</LineHeight></Style></Paragraph>
@@ -123,27 +123,14 @@
               <VerticalAlign>Middle</VerticalAlign>
             </Style>
           </Textbox>
-          <Textbox Name="tbFooterTotalLbl">
-            <CanGrow>false</CanGrow>
-            <Paragraphs><Paragraph><TextRuns><TextRun><Value>Total</Value><Style><FontWeight>Bold</FontWeight><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign><LineHeight>11pt</LineHeight></Style></Paragraph></Paragraphs>
-            <Top>9.16in</Top><Left>4.35in</Left><Height>0.34in</Height><Width>1.05in</Width>
-            <Style>
-              <TopBorder><Style>Solid</Style><Width>1.25pt</Width></TopBorder>
-              <LeftBorder><Style>None</Style></LeftBorder>
-              <RightBorder><Style>None</Style></RightBorder>
-              <BottomBorder><Style>Solid</Style><Width>1.25pt</Width></BottomBorder>
-              <PaddingRight>4pt</PaddingRight>
-              <VerticalAlign>Middle</VerticalAlign>
-            </Style>
-          </Textbox>
           <Textbox Name="tbFooterTotalAmt">
             <CanGrow>false</CanGrow>
-            <Paragraphs><Paragraph><TextRuns><TextRun><Value>=Format(First(Fields!TotalAmount.Value, "PrintCreditNote"), "#,##0.00")</Value><Style><FontWeight>Bold</FontWeight><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign><LineHeight>11pt</LineHeight></Style></Paragraph></Paragraphs>
-            <Top>9.16in</Top><Left>5.4in</Left><Height>0.34in</Height><Width>2.17in</Width>
+            <Paragraphs><Paragraph><TextRuns><TextRun><Value>Total: </Value><Style><FontWeight>Bold</FontWeight><FontSize>10pt</FontSize></Style></TextRun><TextRun><Value>=Format(First(Fields!TotalAmount.Value, "PrintCreditNote"), "#,##0.00")</Value><Style><FontWeight>Bold</FontWeight><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign><LineHeight>11pt</LineHeight></Style></Paragraph></Paragraphs>
+            <Top>9.16in</Top><Left>4.35in</Left><Height>0.34in</Height><Width>3.22in</Width>
             <Style>
               <TopBorder><Style>Solid</Style><Width>1.25pt</Width></TopBorder>
               <LeftBorder><Style>None</Style></LeftBorder>
-              <RightBorder><Style>None</Style></RightBorder>
+              <RightBorder><Style>Solid</Style><Width>1.25pt</Width></RightBorder>
               <BottomBorder><Style>Solid</Style><Width>1.25pt</Width></BottomBorder>
               <PaddingRight>4pt</PaddingRight>
               <VerticalAlign>Middle</VerticalAlign>
@@ -152,11 +139,11 @@
           <Textbox Name="tbFooterNarration">
             <CanGrow>false</CanGrow>
             <Paragraphs><Paragraph><TextRuns><TextRun><Value>Narration : </Value><Style><FontWeight>Bold</FontWeight><FontSize>10pt</FontSize></Style></TextRun><TextRun><Value>=First(Fields!Narration.Value, "PrintCreditNote")</Value><Style><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign><LineHeight>11pt</LineHeight></Style></Paragraph></Paragraphs>
-            <Top>9.50in</Top><Left>0in</Left><Height>0.34in</Height><Width>4.35in</Width>
+            <Top>9.50in</Top><Left>0in</Left><Height>0.34in</Height><Width>7.57in</Width>
             <Style>
               <TopBorder><Style>None</Style></TopBorder>
               <LeftBorder><Style>Solid</Style><Width>1.25pt</Width></LeftBorder>
-              <RightBorder><Style>None</Style></RightBorder>
+              <RightBorder><Style>Solid</Style><Width>1.25pt</Width></RightBorder>
               <BottomBorder><Style>Solid</Style><Width>1.25pt</Width></BottomBorder>
               <PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom>
               <VerticalAlign>Middle</VerticalAlign>
@@ -165,14 +152,14 @@
           <Textbox Name="tbFooterForCompany">
             <CanGrow>false</CanGrow>
             <Paragraphs><Paragraph><TextRuns><TextRun><Value>="For "+First(Fields!CompanyName.Value, "PrintCreditNote")</Value><Style><FontWeight>Bold</FontWeight><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign><LineHeight>11pt</LineHeight></Style></Paragraph></Paragraphs>
-            <Top>9.50in</Top><Left>4.35in</Left><Height>0.34in</Height><Width>3.22in</Width>
+            <Top>9.84in</Top><Left>0in</Left><Height>0.34in</Height><Width>7.57in</Width>
             <Style>
               <TopBorder><Style>None</Style></TopBorder>
-              <LeftBorder><Style>None</Style></LeftBorder>
+              <LeftBorder><Style>Solid</Style><Width>1.25pt</Width></LeftBorder>
               <RightBorder><Style>Solid</Style><Width>1.25pt</Width></RightBorder>
-              <BottomBorder><Style>Solid</Style><Width>1.25pt</Width></BottomBorder>
+              <BottomBorder><Style>None</Style></BottomBorder>
               <PaddingLeft>4pt</PaddingLeft><PaddingRight>6pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom>
-              <VerticalAlign>Middle</VerticalAlign>
+              <VerticalAlign>Top</VerticalAlign>
             </Style>
           </Textbox>
           <Textbox Name="tbFooterAuthorized">
@@ -208,18 +195,18 @@
               </TablixColumns>
               <TablixRows>
                 <TablixRow><Height>0.22in</Height><TablixCells>
-                  <TablixCell><CellContents><Textbox Name="hSNo"><Paragraphs><Paragraph><TextRuns><TextRun><Value>S.NO.</Value><Style><FontWeight>Bold</FontWeight><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign><LineHeight>11pt</LineHeight></Style></Paragraph></Paragraphs><Style><TopBorder><Style>Solid</Style><Width>1.25pt</Width></TopBorder><LeftBorder><Style>Solid</Style><Width>1.25pt</Width></LeftBorder><RightBorder><Style>None</Style></RightBorder><BottomBorder><Style>Solid</Style><Width>1.25pt</Width></BottomBorder><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
-                  <TablixCell><CellContents><Textbox Name="hPart"><Paragraphs><Paragraph><TextRuns><TextRun><Value>Particulars</Value><Style><FontWeight>Bold</FontWeight><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign><LineHeight>11pt</LineHeight></Style></Paragraph></Paragraphs><Style><TopBorder><Style>Solid</Style><Width>1.25pt</Width></TopBorder><LeftBorder><Style>None</Style></LeftBorder><RightBorder><Style>None</Style></RightBorder><BottomBorder><Style>Solid</Style><Width>1.25pt</Width></BottomBorder><PaddingLeft>3pt</PaddingLeft><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
-                  <TablixCell><CellContents><Textbox Name="hInvNo"><Paragraphs><Paragraph><TextRuns><TextRun><Value>Invoice No.</Value><Style><FontWeight>Bold</FontWeight><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign><LineHeight>11pt</LineHeight></Style></Paragraph></Paragraphs><Style><TopBorder><Style>Solid</Style><Width>1.25pt</Width></TopBorder><LeftBorder><Style>None</Style></LeftBorder><RightBorder><Style>None</Style></RightBorder><BottomBorder><Style>Solid</Style><Width>1.25pt</Width></BottomBorder><PaddingLeft>3pt</PaddingLeft><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
-                  <TablixCell><CellContents><Textbox Name="hInvDt"><Paragraphs><Paragraph><TextRuns><TextRun><Value>Invoice Date</Value><Style><FontWeight>Bold</FontWeight><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign><LineHeight>11pt</LineHeight></Style></Paragraph></Paragraphs><Style><TopBorder><Style>Solid</Style><Width>1.25pt</Width></TopBorder><LeftBorder><Style>None</Style></LeftBorder><RightBorder><Style>None</Style></RightBorder><BottomBorder><Style>Solid</Style><Width>1.25pt</Width></BottomBorder><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
-                  <TablixCell><CellContents><Textbox Name="hAmt"><Paragraphs><Paragraph><TextRuns><TextRun><Value>Amount</Value><Style><FontWeight>Bold</FontWeight><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign><LineHeight>11pt</LineHeight></Style></Paragraph></Paragraphs><Style><TopBorder><Style>Solid</Style><Width>1.25pt</Width></TopBorder><LeftBorder><Style>None</Style></LeftBorder><RightBorder><Style>None</Style></RightBorder><BottomBorder><Style>Solid</Style><Width>1.25pt</Width></BottomBorder><PaddingRight>4pt</PaddingRight><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
+                  <TablixCell><CellContents><Textbox Name="hSNo"><Paragraphs><Paragraph><TextRuns><TextRun><Value>S.NO.</Value><Style><FontWeight>Bold</FontWeight><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign><LineHeight>11pt</LineHeight></Style></Paragraph></Paragraphs><Style><TopBorder><Style>Solid</Style><Width>1.25pt</Width></TopBorder><LeftBorder><Style>Solid</Style><Width>1.25pt</Width></LeftBorder><RightBorder><Style>Solid</Style><Width>1.25pt</Width></RightBorder><BottomBorder><Style>Solid</Style><Width>1.25pt</Width></BottomBorder><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
+                  <TablixCell><CellContents><Textbox Name="hPart"><Paragraphs><Paragraph><TextRuns><TextRun><Value>Particulars</Value><Style><FontWeight>Bold</FontWeight><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign><LineHeight>11pt</LineHeight></Style></Paragraph></Paragraphs><Style><TopBorder><Style>Solid</Style><Width>1.25pt</Width></TopBorder><LeftBorder><Style>None</Style></LeftBorder><RightBorder><Style>Solid</Style><Width>1.25pt</Width></RightBorder><BottomBorder><Style>Solid</Style><Width>1.25pt</Width></BottomBorder><PaddingLeft>3pt</PaddingLeft><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
+                  <TablixCell><CellContents><Textbox Name="hInvNo"><Paragraphs><Paragraph><TextRuns><TextRun><Value>Invoice No.</Value><Style><FontWeight>Bold</FontWeight><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign><LineHeight>11pt</LineHeight></Style></Paragraph></Paragraphs><Style><TopBorder><Style>Solid</Style><Width>1.25pt</Width></TopBorder><LeftBorder><Style>None</Style></LeftBorder><RightBorder><Style>Solid</Style><Width>1.25pt</Width></RightBorder><BottomBorder><Style>Solid</Style><Width>1.25pt</Width></BottomBorder><PaddingLeft>3pt</PaddingLeft><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
+                  <TablixCell><CellContents><Textbox Name="hInvDt"><Paragraphs><Paragraph><TextRuns><TextRun><Value>Invoice Date</Value><Style><FontWeight>Bold</FontWeight><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign><LineHeight>11pt</LineHeight></Style></Paragraph></Paragraphs><Style><TopBorder><Style>Solid</Style><Width>1.25pt</Width></TopBorder><LeftBorder><Style>None</Style></LeftBorder><RightBorder><Style>Solid</Style><Width>1.25pt</Width></RightBorder><BottomBorder><Style>Solid</Style><Width>1.25pt</Width></BottomBorder><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
+                  <TablixCell><CellContents><Textbox Name="hAmt"><Paragraphs><Paragraph><TextRuns><TextRun><Value>Amount</Value><Style><FontWeight>Bold</FontWeight><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign><LineHeight>11pt</LineHeight></Style></Paragraph></Paragraphs><Style><TopBorder><Style>Solid</Style><Width>1.25pt</Width></TopBorder><LeftBorder><Style>None</Style></LeftBorder><RightBorder><Style>Solid</Style><Width>1.25pt</Width></RightBorder><BottomBorder><Style>Solid</Style><Width>1.25pt</Width></BottomBorder><PaddingRight>4pt</PaddingRight><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
                 </TablixCells></TablixRow>
                 <TablixRow><Height>0.22in</Height><TablixCells>
-                  <TablixCell><CellContents><Textbox Name="dSNo"><CanGrow>false</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!SerialNo.Value</Value><Style><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign><LineHeight>11pt</LineHeight></Style></Paragraph></Paragraphs><Style><TopBorder><Style>None</Style></TopBorder><LeftBorder><Style>Solid</Style><Width>1.25pt</Width></LeftBorder><RightBorder><Style>None</Style></RightBorder><BottomBorder><Style>None</Style></BottomBorder><VerticalAlign>Top</VerticalAlign><PaddingTop>2pt</PaddingTop></Style></Textbox></CellContents></TablixCell>
-                  <TablixCell><CellContents><Textbox Name="dPart"><CanGrow>false</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!Particulars.Value</Value><Style><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign><LineHeight>11pt</LineHeight></Style></Paragraph></Paragraphs><Style><TopBorder><Style>None</Style></TopBorder><LeftBorder><Style>None</Style></LeftBorder><RightBorder><Style>None</Style></RightBorder><BottomBorder><Style>None</Style></BottomBorder><PaddingLeft>3pt</PaddingLeft><VerticalAlign>Top</VerticalAlign><PaddingTop>2pt</PaddingTop></Style></Textbox></CellContents></TablixCell>
-                  <TablixCell><CellContents><Textbox Name="dInvNo"><CanGrow>false</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!InvoiceNo.Value</Value><Style><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign><LineHeight>11pt</LineHeight></Style></Paragraph></Paragraphs><Style><TopBorder><Style>None</Style></TopBorder><LeftBorder><Style>None</Style></LeftBorder><RightBorder><Style>None</Style></RightBorder><BottomBorder><Style>None</Style></BottomBorder><PaddingLeft>3pt</PaddingLeft><VerticalAlign>Top</VerticalAlign><PaddingTop>2pt</PaddingTop></Style></Textbox></CellContents></TablixCell>
-                  <TablixCell><CellContents><Textbox Name="dInvDt"><CanGrow>false</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!InvoiceDate.Value</Value><Style><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign><LineHeight>11pt</LineHeight></Style></Paragraph></Paragraphs><Style><TopBorder><Style>None</Style></TopBorder><LeftBorder><Style>None</Style></LeftBorder><RightBorder><Style>None</Style></RightBorder><BottomBorder><Style>None</Style></BottomBorder><VerticalAlign>Top</VerticalAlign><PaddingTop>2pt</PaddingTop></Style></Textbox></CellContents></TablixCell>
-                  <TablixCell><CellContents><Textbox Name="dAmt"><CanGrow>false</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Format(Fields!LineAmount.Value, "#,##0.00")</Value><Style><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign><LineHeight>11pt</LineHeight></Style></Paragraph></Paragraphs><Style><TopBorder><Style>None</Style></TopBorder><LeftBorder><Style>None</Style></LeftBorder><RightBorder><Style>None</Style></RightBorder><BottomBorder><Style>None</Style></BottomBorder><PaddingRight>4pt</PaddingRight><VerticalAlign>Top</VerticalAlign><PaddingTop>2pt</PaddingTop></Style></Textbox></CellContents></TablixCell>
+                  <TablixCell><CellContents><Textbox Name="dSNo"><CanGrow>false</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!SerialNo.Value</Value><Style><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign><LineHeight>11pt</LineHeight></Style></Paragraph></Paragraphs><Style><TopBorder><Style>None</Style></TopBorder><LeftBorder><Style>Solid</Style><Width>1.25pt</Width></LeftBorder><RightBorder><Style>Solid</Style><Width>1.25pt</Width></RightBorder><BottomBorder><Style>Solid</Style><Width>1.25pt</Width></BottomBorder><VerticalAlign>Top</VerticalAlign><PaddingTop>2pt</PaddingTop></Style></Textbox></CellContents></TablixCell>
+                  <TablixCell><CellContents><Textbox Name="dPart"><CanGrow>false</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!Particulars.Value</Value><Style><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign><LineHeight>11pt</LineHeight></Style></Paragraph></Paragraphs><Style><TopBorder><Style>None</Style></TopBorder><LeftBorder><Style>None</Style></LeftBorder><RightBorder><Style>Solid</Style><Width>1.25pt</Width></RightBorder><BottomBorder><Style>Solid</Style><Width>1.25pt</Width></BottomBorder><PaddingLeft>3pt</PaddingLeft><VerticalAlign>Top</VerticalAlign><PaddingTop>2pt</PaddingTop></Style></Textbox></CellContents></TablixCell>
+                  <TablixCell><CellContents><Textbox Name="dInvNo"><CanGrow>false</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!InvoiceNo.Value</Value><Style><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign><LineHeight>11pt</LineHeight></Style></Paragraph></Paragraphs><Style><TopBorder><Style>None</Style></TopBorder><LeftBorder><Style>None</Style></LeftBorder><RightBorder><Style>Solid</Style><Width>1.25pt</Width></RightBorder><BottomBorder><Style>Solid</Style><Width>1.25pt</Width></BottomBorder><PaddingLeft>3pt</PaddingLeft><VerticalAlign>Top</VerticalAlign><PaddingTop>2pt</PaddingTop></Style></Textbox></CellContents></TablixCell>
+                  <TablixCell><CellContents><Textbox Name="dInvDt"><CanGrow>false</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!InvoiceDate.Value</Value><Style><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign><LineHeight>11pt</LineHeight></Style></Paragraph></Paragraphs><Style><TopBorder><Style>None</Style></TopBorder><LeftBorder><Style>None</Style></LeftBorder><RightBorder><Style>Solid</Style><Width>1.25pt</Width></RightBorder><BottomBorder><Style>Solid</Style><Width>1.25pt</Width></BottomBorder><VerticalAlign>Top</VerticalAlign><PaddingTop>2pt</PaddingTop></Style></Textbox></CellContents></TablixCell>
+                  <TablixCell><CellContents><Textbox Name="dAmt"><CanGrow>false</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Format(Fields!LineAmount.Value, "#,##0.00")</Value><Style><FontSize>10pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign><LineHeight>11pt</LineHeight></Style></Paragraph></Paragraphs><Style><TopBorder><Style>None</Style></TopBorder><LeftBorder><Style>None</Style></LeftBorder><RightBorder><Style>Solid</Style><Width>1.25pt</Width></RightBorder><BottomBorder><Style>Solid</Style><Width>1.25pt</Width></BottomBorder><PaddingRight>4pt</PaddingRight><VerticalAlign>Top</VerticalAlign><PaddingTop>2pt</PaddingTop></Style></Textbox></CellContents></TablixCell>
                 </TablixCells></TablixRow>
               </TablixRows>
             </TablixBody>
