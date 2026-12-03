@@ -30,6 +30,18 @@ namespace Bizsol_ESMS.Controllers
         {
             return View();
         }
+        public IActionResult TATAttachmentModal(string masterTableName, int masterTableCode, string? detailTableName = "", int detailTableCode = 0, string? mode = "all")
+        {
+            ViewBag.MasterTableName = masterTableName;
+            ViewBag.MasterTableCode = masterTableCode;
+            ViewBag.DetailTableName = detailTableName ?? "";
+            ViewBag.DetailTableCode = detailTableCode;
+            ViewBag.EntryNo = "";
+            ViewBag.EntryDate = "";
+            ViewBag.Mode = mode ?? "all";
+            ViewBag.SourceDownloadFileName = "";
+            return PartialView("~/Views/AttachmentControlmodal.cshtml");
+        }
         #endregion TATReport
 
         #region StockLedger

@@ -19,6 +19,7 @@ namespace Bizsol_ESMS.Controllers
         {
             // Validate session
             string newconnectionStrings = HttpContext.Session.GetString("ConnectionString");
+            string dmsConnectionString =HttpContext.Session.GetString("DocConnectionString");
             if (string.IsNullOrEmpty(newconnectionStrings))
             {
                 return RedirectToAction("Login", "Login");
@@ -42,6 +43,7 @@ namespace Bizsol_ESMS.Controllers
             var authKey = new
             {
                 DefultMysqlTemp = newconnectionStrings,
+                DocDBConStr = dmsConnectionString,
                 AuthToken = "xyz",
                 UserMaster_Code,
                 UserID,

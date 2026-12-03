@@ -1,0 +1,849 @@
+﻿<style>
+    /* ── Attachment Control – Modern Redesign ────────────────────────── */
+    #AttachmentControlmodal .modal-content {
+        border: none;
+        border-radius: 16px;
+        overflow: hidden;
+        box-shadow: 0 24px 64px rgba(102, 126, 234, 0.22);
+    }
+
+    /* ── Header ── */
+    #AttachmentControlmodal .ac-modal-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        padding: 16px 22px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        position: relative;
+        z-index: 3;
+    }
+
+    #AttachmentControlmodal .ac-header-left {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+    }
+
+    #AttachmentControlmodal .ac-header-left > div {
+        min-width: 0;
+    }
+
+    #AttachmentControlmodal .ac-header-icon {
+        width: 40px;
+        height: 40px;
+        background: rgba(255,255,255,0.18);
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        color: #fff;
+        flex-shrink: 0;
+    }
+
+    #AttachmentControlmodal .ac-header-title {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 700;
+        color: #fff;
+        letter-spacing: 0.2px;
+    }
+
+    #AttachmentControlmodal .ac-header-subtitle {
+        font-size: 11.5px;
+        color: rgba(255,255,255,0.72);
+        margin-top: 1px;
+    }
+
+    #AttachmentControlmodal .ac-close-btn {
+        background: rgba(255,255,255,0.15);
+        border: none;
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        color: #fff;
+        font-size: 16px;
+        transition: background 0.2s;
+        flex-shrink: 0;
+        padding: 0;
+        position: relative;
+        z-index: 4;
+    }
+
+        #AttachmentControlmodal .ac-close-btn:hover {
+            background: rgba(255,255,255,0.28);
+        }
+
+    /* ── Body ── */
+    #AttachmentControlmodal .modal-body {
+        background: #f4f6fb;
+        padding: 22px 22px 18px;
+    }
+
+    /* ── Drop Zone ── */
+    #AttachmentControlmodal .ac-dropzone {
+        background: #fff;
+        border: 2.5px dashed #c7d2fe;
+        border-radius: 14px;
+        padding: 30px 20px 24px;
+        text-align: center;
+        cursor: pointer;
+        transition: border-color 0.25s, background 0.25s;
+    }
+
+        #AttachmentControlmodal .ac-dropzone:hover,
+        #AttachmentControlmodal .ac-dropzone.dz-hover {
+            border-color: #667eea;
+            background: #f0f4ff;
+        }
+
+    #AttachmentControlmodal .ac-dz-icon-wrap {
+        width: 62px;
+        height: 62px;
+        background: linear-gradient(135deg, rgba(102,126,234,0.12), rgba(118,75,162,0.12));
+        border-radius: 50%;
+        margin: 0 auto 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+        #AttachmentControlmodal .ac-dz-icon-wrap i {
+            font-size: 28px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+    #AttachmentControlmodal .ac-dz-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: #1e293b;
+        margin-bottom: 3px;
+    }
+
+    #AttachmentControlmodal .ac-dz-sub {
+        font-size: 12px;
+        color: #94a3b8;
+        margin-bottom: 0;
+    }
+
+    #AttachmentControlmodal #file-input {
+        display: none;
+    }
+
+    /* ── Staged file list items ── */
+    #AttachmentControlmodal .file-list-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 9px 13px;
+        margin-top: 8px;
+        transition: box-shadow 0.2s;
+    }
+
+        #AttachmentControlmodal .file-list-item:hover {
+            box-shadow: 0 2px 10px rgba(102,126,234,0.10);
+        }
+
+    #AttachmentControlmodal .ac-fi-icon {
+        width: 34px;
+        height: 34px;
+        background: linear-gradient(135deg, rgba(102,126,234,0.12), rgba(118,75,162,0.12));
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        font-size: 15px;
+        color: #667eea;
+    }
+
+    #AttachmentControlmodal .file-particulars-input {
+        flex: 1 1 160px;
+        border: 1px solid #e2e8f0;
+        border-radius: 7px;
+        padding: 7px 11px;
+        font-size: 12.5px;
+        color: #334155;
+        outline: none;
+        min-width: 0;
+        transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+        #AttachmentControlmodal .file-particulars-input:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102,126,234,0.12);
+        }
+
+    #AttachmentControlmodal .file-name-input {
+        flex: 1 1 150px;
+        font-size: 12.5px;
+        color: #667eea;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-decoration: none;
+        min-width: 0;
+    }
+
+        #AttachmentControlmodal .file-name-input:hover {
+            text-decoration: underline;
+        }
+
+    #AttachmentControlmodal .file-list-item .btn-danger.icon-height {
+        flex-shrink: 0;
+        padding: 6px 10px;
+        font-size: 12px;
+        border-radius: 7px;
+        border: none;
+        background: linear-gradient(135deg, #ef4444, #dc2626);
+        box-shadow: 0 2px 8px rgba(239,68,68,0.28);
+    }
+
+    /* ── Save action bar ── */
+    #AttachmentControlmodal .ac-action-bar {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 12px;
+    }
+
+    #AttachmentControlmodal .ac-save-btn {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: #fff;
+        border: none;
+        padding: 9px 26px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        box-shadow: 0 4px 12px rgba(102,126,234,0.32);
+        transition: opacity 0.2s, box-shadow 0.2s;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+        #AttachmentControlmodal .ac-save-btn:hover {
+            opacity: 0.88;
+            box-shadow: 0 6px 18px rgba(102,126,234,0.42);
+        }
+
+    /* ── Section divider ── */
+    #AttachmentControlmodal .ac-section-divider {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px 12px;
+        margin: 0 0 10px;
+    }
+
+    #AttachmentControlmodal #acExistingAttachmentsBlock {
+        margin-bottom: 18px;
+    }
+
+    #AttachmentControlmodal .ac-section-label {
+        font-size: 11.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.8px;
+        color: #667eea;
+        white-space: nowrap;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    #AttachmentControlmodal .ac-section-divider hr {
+        display: none;
+    }
+
+    /* ── Existing attachments table card ── */
+    #AttachmentControlmodal .ac-table-card {
+        background: #fff;
+        border-radius: 12px;
+        border: 1px solid #e2e8f0;
+        overflow: hidden;
+    }
+
+    #AttachmentControlmodal .ac-table-card .table-responsive {
+        max-height: min(260px, 40vh);
+        overflow: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    #AttachmentControlmodal #tbAttachmentControl {
+        margin: 0;
+        font-size: 13px;
+    }
+
+        #AttachmentControlmodal #tbAttachmentControl thead tr {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        #AttachmentControlmodal #tbAttachmentControl thead th {
+            color: #fff !important;
+            font-weight: 600;
+            font-size: 11px;
+            letter-spacing: 0.7px;
+            text-transform: uppercase;
+            border: none !important;
+            padding: 11px 14px;
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            white-space: nowrap;
+        }
+
+        #AttachmentControlmodal #tbAttachmentControl tbody tr {
+            border-bottom: 1px solid #f1f5f9;
+            transition: background 0.15s;
+        }
+
+            #AttachmentControlmodal #tbAttachmentControl tbody tr:hover {
+                background: #f8f7ff;
+            }
+
+            #AttachmentControlmodal #tbAttachmentControl tbody tr:last-child {
+                border-bottom: none;
+            }
+
+        #AttachmentControlmodal #tbAttachmentControl tbody td {
+            color: #334155;
+            border: none !important;
+            padding: 10px 14px;
+            vertical-align: middle;
+        }
+
+            #AttachmentControlmodal #tbAttachmentControl tbody td a {
+                color: #667eea;
+                font-weight: 500;
+                text-decoration: none;
+                display: inline-block;
+                max-width: 240px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                vertical-align: middle;
+            }
+
+                #AttachmentControlmodal #tbAttachmentControl tbody td a:hover {
+                    text-decoration: underline;
+                }
+
+        #AttachmentControlmodal #tbAttachmentControl .btn-danger {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            border: none;
+            border-radius: 7px;
+            padding: 5px 9px;
+            font-size: 12px;
+            box-shadow: 0 2px 6px rgba(239,68,68,0.28);
+        }
+
+    #AttachmentControlmodal .icon-height {
+        line-height: 1;
+    }
+
+    /* ── Paginator — same as list pages (Filter.css + .icon-height) ── */
+    #AttachmentControlmodal #paginator-tbAttachmentControl.paginator {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-start;
+        margin-top: 10px;
+        padding: 0;
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        font-size: 8pt;
+        gap: 0;
+    }
+
+    #AttachmentControlmodal #paginator-tbAttachmentControl .page-size-select {
+        display: flex;
+        align-items: center;
+        margin: 0 15px 0 0;
+        font-size: 8pt;
+        font-weight: 400;
+        color: inherit;
+        white-space: nowrap;
+        gap: 4px;
+    }
+
+    #AttachmentControlmodal #paginator-tbAttachmentControl .pageSize {
+        margin: 0;
+        height: auto;
+        min-height: 0;
+        border: 1px solid #ced4da;
+        border-radius: 4px;
+        padding: 3px;
+        background: #fff;
+        color: inherit;
+        font-size: 8pt;
+    }
+
+    #AttachmentControlmodal #paginator-tbAttachmentControl .page-info {
+        margin: 0 15px;
+        min-width: 0;
+        text-align: center;
+        font-size: 8pt;
+        font-weight: 400;
+        color: inherit;
+        white-space: nowrap;
+    }
+
+    #AttachmentControlmodal #paginator-tbAttachmentControl .paginator-btn.icon-height {
+        width: auto;
+        height: 23px;
+        min-height: 23px;
+        margin: 0 5px !important;
+        padding: 4px 8px !important;
+        border-radius: 5px !important;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 7pt;
+        line-height: 0.6;
+        box-shadow: none;
+    }
+
+    #AttachmentControlmodal #paginator-tbAttachmentControl .paginator-btn svg,
+    #AttachmentControlmodal #paginator-tbAttachmentControl .paginator-btn .svg-icon {
+        width: 16px;
+        height: 16px;
+        fill: #fff !important;
+    }
+
+    #AttachmentControlmodal #paginator-tbAttachmentControl .paginator-btn:disabled {
+        opacity: 0.65;
+    }
+
+    /* ── Download all (section row, last / right) ── */
+    #AttachmentControlmodal .ac-footer-bar {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 0 0 0 auto;
+        flex-shrink: 0;
+    }
+
+    #AttachmentControlmodal .ac-download-all-btn {
+        background: linear-gradient(135deg, #0dcaf0 0%, #0891b2 100%);
+        color: #fff;
+        border: none;
+        padding: 9px 22px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        box-shadow: 0 4px 12px rgba(13,202,240,0.30);
+        transition: opacity 0.2s, box-shadow 0.2s;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+    }
+
+        #AttachmentControlmodal .ac-download-all-btn:hover {
+            opacity: 0.88;
+            box-shadow: 0 6px 18px rgba(13,202,240,0.40);
+        }
+
+    #AttachmentControlmodal .ac-delete-all-btn {
+        background: #dc3545;
+        color: #fff;
+        border: none;
+        padding: 9px 18px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        margin: 0;
+        white-space: nowrap;
+    }
+
+    #AttachmentControlmodal .ac-download-all-btn {
+        white-space: nowrap;
+        justify-content: center;
+    }
+
+    #AttachmentControlmodal .modal-dialog.ac-modal-dialog {
+        width: calc(100% - 1.5rem);
+        max-width: 820px;
+        margin: 0.75rem auto;
+    }
+
+    @@media (max-width: 767.98px) {
+        #AttachmentControlmodal .modal-dialog.ac-modal-dialog {
+            width: calc(100% - 0.75rem);
+            max-width: none;
+            margin: 0.375rem auto;
+        }
+
+        #AttachmentControlmodal .modal-content {
+            border-radius: 12px;
+            max-height: calc(100dvh - 0.75rem);
+        }
+
+        #AttachmentControlmodal .ac-modal-header {
+            padding: 12px 12px;
+            gap: 8px;
+        }
+
+        #AttachmentControlmodal .ac-header-title,
+        #AttachmentControlmodal .ac-header-subtitle {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        #AttachmentControlmodal .ac-header-icon {
+            width: 34px;
+            height: 34px;
+            font-size: 18px;
+        }
+
+        #AttachmentControlmodal .ac-header-title {
+            font-size: 14px;
+            line-height: 1.25;
+        }
+
+        #AttachmentControlmodal .ac-header-subtitle {
+            font-size: 11px;
+        }
+
+        #AttachmentControlmodal .ac-close-btn {
+            width: 36px;
+            height: 36px;
+        }
+
+        #AttachmentControlmodal .modal-body {
+            padding: 12px;
+        }
+
+        #AttachmentControlmodal .ac-section-label {
+            flex: 1 1 100%;
+        }
+
+        #AttachmentControlmodal .ac-footer-bar {
+            width: 100%;
+            margin-left: 0;
+        }
+
+        #AttachmentControlmodal .ac-delete-all-btn,
+        #AttachmentControlmodal .ac-download-all-btn {
+            flex: 1 1 calc(50% - 8px);
+            min-height: 40px;
+            padding: 8px 10px;
+        }
+
+        #AttachmentControlmodal .ac-table-card .table-responsive {
+            max-height: min(220px, 36vh);
+        }
+
+        #AttachmentControlmodal #tbAttachmentControl thead th,
+        #AttachmentControlmodal #tbAttachmentControl tbody td {
+            padding: 8px 10px;
+        }
+
+        #AttachmentControlmodal #tbAttachmentControl tbody td a {
+            max-width: 150px;
+        }
+
+        #AttachmentControlmodal .ac-dropzone {
+            padding: 16px 12px 14px;
+        }
+
+        #AttachmentControlmodal .ac-dz-icon-wrap {
+            width: 48px;
+            height: 48px;
+            margin-bottom: 8px;
+        }
+
+        #AttachmentControlmodal .file-list-item {
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        #AttachmentControlmodal .file-particulars-input {
+            flex: 1 1 calc(100% - 92px);
+            min-height: 36px;
+        }
+
+        #AttachmentControlmodal .file-name-input {
+            flex: 1 1 100%;
+            order: 4;
+        }
+
+        #AttachmentControlmodal .ac-action-bar {
+            justify-content: stretch;
+        }
+
+        #AttachmentControlmodal .ac-save-btn {
+            width: 100%;
+            min-height: 42px;
+            justify-content: center;
+        }
+
+        #AttachmentControlmodal #paginator-tbAttachmentControl.paginator {
+            row-gap: 6px;
+        }
+
+        #AttachmentControlmodal #paginator-tbAttachmentControl .page-size-select {
+            flex: 1 1 100%;
+            margin: 0;
+        }
+    }
+</style>
+
+<div class="modal fade bs-example-modal-center" id="AttachmentControlmodal" tabindex="-1" role="dialog" aria-hidden="false" aria-modal="true">
+    <div class="modal-dialog modal-dialog-scrollable modal-dialog-centered ac-modal-dialog">
+        <div class="modal-content">
+
+            <!-- Header -->
+            <div class="ac-modal-header">
+                <div class="ac-header-left">
+                    <div class="ac-header-icon">
+                        <i class="bx bx-folder-open"></i>
+                    </div>
+                    <div>
+                        <p class="ac-header-title">Bizsol ERP Document Control</p>
+                        <div class="ac-header-subtitle">Manage &amp; upload your files securely</div>
+                    </div>
+                </div>
+                <button type="button" class="ac-close-btn" data-bs-dismiss="modal" onclick="Close_AttachmentControl(); return false;" aria-label="Close">
+                    <i class="bx bx-x"></i>
+                </button>
+            </div>
+
+            <!-- Body -->
+            <div class="modal-body">
+
+                @if (ViewBag.MasterTableCode != null && (int)ViewBag.MasterTableCode == 0)
+                {
+                    <div style="display:flex;align-items:center;gap:10px;background:linear-gradient(135deg,rgba(14,165,233,0.09),rgba(2,132,199,0.07));border:1px solid #bae6fd;border-radius:10px;padding:10px 14px;font-size:0.8rem;color:#0369a1;margin-bottom:14px;">
+                        <i class="bx bx-info-circle" style="font-size:1.1rem;flex-shrink:0;"></i>
+                        <span>
+                            <strong>New entry — offline queue.</strong>
+                            Files you add here are <strong>stored in memory</strong> and will be
+                            uploaded to the server automatically once you <strong>Save</strong> the main entry.
+                        </span>
+                    </div>
+                }
+
+                <!-- Existing / queued attachments (shown only when the table has rows; toggled from _AttachmentControlPage.js) -->
+                <div id="acExistingAttachmentsBlock" class="ac-existing-attachments-block" style="display: none;">
+                    <div class="ac-section-divider">
+                        @if (ViewBag.MasterTableCode != null && (int)ViewBag.MasterTableCode == 0)
+                        {
+                            <span class="ac-section-label">
+                                <i class="bx bx-time-five"></i> Queued Files
+                                <span id="acQueueCountBadge" style="margin-left:4px;font-size:0.75rem;font-weight:700;color:#0ea5e9;"></span>
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="ac-section-label"><i class="bx bx-paperclip"></i> Existing Attachments</span>
+                        }
+                        <hr />
+                        <div class="ac-footer-bar" id="acFooterBar" @(ViewBag.MasterTableCode != null && (int)ViewBag.MasterTableCode == 0 ? " style=\"display:none;\"" : "")>
+                            <button type="button" class="ac-delete-all-btn" onclick="DeleteAll_AttachmentControl()">
+                                <i class="fa fa-trash"></i> Delete All
+                            </button>
+                            <button type="button" class="ac-download-all-btn" onclick="DownloadAll_AttachmentControl()">
+                                <i class="bx bx-download"></i> Download All
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="ac-table-card">
+                        <div class="table-responsive">
+                            <table id="tbAttachmentControl" class="table table-hover mb-0 fixed-width-table">
+                                <thead id="table-header-tbAttachmentControl"></thead>
+                                <tbody id="table-body-tbAttachmentControl"></tbody>
+                            </table>
+                        </div>
+                        <div class="paginator" id="paginator-tbAttachmentControl"></div>
+                    </div>
+                </div>
+
+                <form action="#" id="fileUploadForm">
+
+                    <!-- Drop Zone -->
+                    <div class="ac-dropzone"
+                         id="ac-dropzone"
+                         ondragenter="preventDefaults(event);this.classList.add('dz-hover');"
+                         ondragover="preventDefaults(event);this.classList.add('dz-hover');"
+                         ondragleave="preventDefaults(event);this.classList.remove('dz-hover');"
+                         ondrop="preventDefaults(event);handleDrop(event);this.classList.remove('dz-hover');"
+                         onclick="document.getElementById('file-input').click()">
+                        <div class="ac-dz-icon-wrap">
+                            <i class="bx bx-cloud-upload"></i>
+                        </div>
+                        <div class="ac-dz-title">Drag &amp; Drop files here</div>
+                        <div class="ac-dz-sub">Supports all file types &nbsp;·&nbsp; Multiple files allowed</div>
+                        <input type="file" id="file-input" multiple onchange="handleFiles(this.files)">
+                    </div>
+
+                    <!-- Staged file list -->
+                    <div id="fileList"></div>
+
+                    <!-- Save bar -->
+                    <div class="ac-action-bar">
+                        <button type="button" class="ac-save-btn" onclick="Save_AttachmentControl()">
+                            @if (ViewBag.MasterTableCode != null && (int)ViewBag.MasterTableCode == 0)
+                            {
+                                <i class="bx bx-time-five"></i> <span>Queue Files</span>
+                            }
+                            else
+                            {
+                                <i class="bx bx-save"></i> <span>Save Attachments</span>
+                            }
+                        </button>
+                    </div>
+
+                </form>
+
+                <!-- Hidden fields -->
+                <input type="hidden" value="@ViewBag.MasterTableName" id="hfMasterTableName" />
+                <input type="hidden" value="@ViewBag.MasterTableCode" id="hfMasterTableCode" />
+                <input type="hidden" value="@ViewBag.DetailTableName" id="hfDetailTableName" />
+                <input type="hidden" value="@ViewBag.DetailTableCode" id="hfDetailTableCode" />
+                <input type="hidden" value="@ViewBag.EntryNo" id="hfEntryNo" />
+                <input type="hidden" value="@ViewBag.EntryDate" id="hfEntryDate" />
+                <input type="hidden" value="@ViewBag.Mode" id="hfMode" />
+                <input type="hidden" value="@ViewBag.SourceDownloadFileName" id="hfSourceDownloadFileName" />
+
+            </div>
+        </div><!-- /.modal-content -->
+    </div><!-- /.modal-dialog -->
+</div>
+
+@* <link href="~/_content/Bizsol.WebERP.UI.Shared/css/Filter.css" rel="stylesheet" />
+<script src="~/_content/Bizsol.WebERP.UI.Shared/js/filter.js"></script> *@
+<script>
+    var fileInput = document.getElementById('file-input');
+    var fileList = document.getElementById('fileList');
+    var fileListArry = [];
+
+    function preventDefaults(e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+
+    function handleDrop(e) {
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        handleFiles(files);
+    }
+
+    function handleFiles(files) {
+        if (files.length > 0) {
+            for (let index = 0; index < files.length; index++) {
+                fileListArry.push(files[index]);
+            }
+            UpdateFileUploadGrid();
+        }
+    }
+
+    function _getFileIcon(fileName) {
+        const ext = fileName.split('.').pop().toLowerCase();
+        const map = {
+            pdf: 'bx bxs-file-pdf', doc: 'bx bxs-file-doc', docx: 'bx bxs-file-doc',
+            xls: 'bx bxs-spreadsheet', xlsx: 'bx bxs-spreadsheet',
+            png: 'bx bxs-image', jpg: 'bx bxs-image', jpeg: 'bx bxs-image', gif: 'bx bxs-image',
+            zip: 'bx bxs-archive', rar: 'bx bxs-archive',
+            txt: 'bx bxs-file-txt'
+        };
+        return map[ext] || 'bx bxs-file';
+    }
+
+    function UpdateFileUploadGrid() {
+        fileList.innerHTML = '';
+        $.each(fileListArry, function (index, val) {
+            const file = val;
+
+            const fileItem = document.createElement('div');
+            fileItem.classList.add('file-list-item');
+
+            // file-type icon
+            const iconWrap = document.createElement('div');
+            iconWrap.classList.add('ac-fi-icon');
+            iconWrap.innerHTML = "<i class='" + _getFileIcon(file.name) + "'></i>";
+
+            const fileParticularsInput = document.createElement('input');
+            fileParticularsInput.type = "text";
+            fileParticularsInput.placeholder = "Document Particulars";
+            fileParticularsInput.classList.add('file-particulars-input');
+            fileParticularsInput.setAttribute("id", "txtParticularsInput_" + index);
+
+            const fileNameInput = document.createElement('a');
+            fileNameInput.href = "#";
+            fileNameInput.classList.add('file-name-input');
+            fileNameInput.innerHTML = file.name;
+            fileNameInput.setAttribute("onclick", "ViewFile_AttachmentControl(" + index + ")");
+
+            const deleteBtn = document.createElement('button');
+            deleteBtn.classList.add('btn', 'btn-danger', 'icon-height');
+            deleteBtn.innerHTML = "<i class='fa fa-trash'></i>";
+            deleteBtn.setAttribute("onclick", "DeleteFile_AttachmentControl(" + index + ")");
+
+            fileItem.appendChild(iconWrap);
+            fileItem.appendChild(fileParticularsInput);
+            fileItem.appendChild(fileNameInput);
+            fileItem.appendChild(deleteBtn);
+            fileList.appendChild(fileItem);
+        });
+    }
+
+</script>
+<script src="~/assets/script/fileviewer.js"></script>
+<script>
+    // jQuery.append()/load() evaluates <script type="module"> as a classic script (import fails),
+    // so inject the module through the DOM once; later opens reuse the already loaded module.
+    (function () {
+        if (typeof window.GatAllAttachment === 'function' || document.querySelector('script[data-ac-page]')) return;
+        var s = document.createElement('script');
+        s.type = 'module';
+        s.src = '@Url.Content("~/assets/Script/_AttachmentControlPage.js")';
+        s.setAttribute('data-ac-page', '1');
+        document.head.appendChild(s);
+    })();
+</script>
+<script>
+
+    $(document).ready(function () {
+        function initAttachmentControl() {
+            if (typeof window.GatAllAttachment === 'function' && typeof window.Show_AttachmentControl === 'function') {
+                if (typeof window.PrepareAttachmentControlModal === 'function') {
+                    window.PrepareAttachmentControlModal();
+                }
+                window.GatAllAttachment();
+                window.Show_AttachmentControl();
+            } else {
+                setTimeout(initAttachmentControl, 50);
+            }
+        }
+        initAttachmentControl();
+    });
+</script>
+
+
+
+

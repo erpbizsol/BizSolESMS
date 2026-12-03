@@ -29,62 +29,64 @@ namespace Bizsol_ESMS.Controllers
 
         }
 
-        [HttpPost]
-        public IActionResult ValidateCompanyCode([FromBody] BizSolERPLoginDetails model)
-        {
-            if (string.IsNullOrEmpty(model.CompanyCode))
-            {             
-                return Json(new { success = false, message = "Company code is required!" });
-            }
-            string connectionString = _configuration.GetConnectionString("DefaultConnectionSQL");
-            string connectionMYSqlString = _configuration.GetConnectionString("DefaultConnectionMYSQL");
-            using (var connection = new SqlConnection(connectionString))
-            {
-                connection.Open();
-                string query = "SELECT * FROM BizSolESMSLoginDetails WHERE CompanyCode = @CompanyCode";
-                using (var command = new SqlCommand(query, connection))
-                {
-                    command.Parameters.AddWithValue("@CompanyCode", model.CompanyCode);
-                    int count = Convert.ToInt32(command.ExecuteScalar());
-                    SqlDataReader dr = command.ExecuteReader();
+        //[HttpPost]
+        //public IActionResult ValidateCompanyCode([FromBody] BizSolERPLoginDetails model)
+        //{
+        //    if (string.IsNullOrEmpty(model.CompanyCode))
+        //    {             
+        //        return Json(new { success = false, message = "Company code is required!" });
+        //    }
 
-                    if (count > 0)
-                    {
+        //    string connectionString = _configuration.GetConnectionString("DefaultConnectionSQL");
+        //    string connectionMYSqlString = _configuration.GetConnectionString("DefaultConnectionMYSQL");
+        //    using (var connection = new SqlConnection(connectionString))
+        //    {
+        //        connection.Open();
+        //        string query = "SELECT * FROM BizSolESMSLoginDetails WHERE CompanyCode = @CompanyCode";
+        //        using (var command = new SqlCommand(query, connection))
+        //        {
+        //            command.Parameters.AddWithValue("@CompanyCode", model.CompanyCode);
+        //            int count = Convert.ToInt32(command.ExecuteScalar());
+        //            SqlDataReader dr = command.ExecuteReader();
 
-                        if (dr.HasRows)
-                        {
-                            if (dr.Read())
-                            {
-                                connectionMYSqlString = connectionMYSqlString.Replace("IPMySql", dr["sqladdress"].ToString());
-                                connectionMYSqlString = connectionMYSqlString.Replace("MySqlPort", dr["MySqlPort"].ToString());
-                                connectionMYSqlString = connectionMYSqlString.Replace("MySqlDatabase", dr["LoginDatabase"].ToString());
-                                connectionMYSqlString = connectionMYSqlString.Replace("MySqlUser", dr["userid"].ToString());
-                                connectionMYSqlString = connectionMYSqlString.Replace("MySqlPassword", dr["pwd"].ToString());
-                                HttpContext.Session.SetString("EsmsCompanyName", dr["CompanyName"].ToString());
-                                HttpContext.Session.SetString("ConnectionString", connectionMYSqlString);
-                                CookieOptions options = new CookieOptions
-                                {
+        //            if (count > 0)
+        //            {
+
+        //                if (dr.HasRows)
+        //                {
+        //                    if (dr.Read())
+        //                    {
+        //                        connectionMYSqlString = connectionMYSqlString.Replace("IPMySql", dr["sqladdress"].ToString());
+        //                        connectionMYSqlString = connectionMYSqlString.Replace("MySqlPort", dr["MySqlPort"].ToString());
+        //                        connectionMYSqlString = connectionMYSqlString.Replace("MySqlDatabase", dr["LoginDatabase"].ToString());
+        //                        connectionMYSqlString = connectionMYSqlString.Replace("MySqlUser", dr["userid"].ToString());
+        //                        connectionMYSqlString = connectionMYSqlString.Replace("MySqlPassword", dr["pwd"].ToString());
+        //                        HttpContext.Session.SetString("EsmsCompanyName", dr["CompanyName"].ToString());
+        //                        HttpContext.Session.SetString("ConnectionString", connectionMYSqlString);
+        //                        CookieOptions options = new CookieOptions
+        //                        {
                                     
-                                    Expires = DateTime.UtcNow.AddMinutes(60 * 60 * 1000),
-                                    HttpOnly = false,
-                                    Secure = true,
-                                    SameSite = Microsoft.AspNetCore.Http.SameSiteMode.Strict
-                                };
-                                Response.Cookies.Append("CompanyCode", model.CompanyCode, options);
-                                ViewBag.CompanyLogin = true;
-                                ViewBag.IsValidCompanyCode = false;
-                                return Json(new { success = true, message = "Company code is valid.", model.CompanyCode });
-                            }
-                        }
-                        dr.Close();
-                    }
-                    connection.Close();
-                    Response.Cookies.Delete("CompanyCode"); 
-                }
+        //                            Expires = DateTime.UtcNow.AddMinutes(60 * 60 * 1000),
+        //                            HttpOnly = false,
+        //                            Secure = true,
+        //                            SameSite = Microsoft.AspNetCore.Http.SameSiteMode.Strict
+        //                        };
+        //                        Response.Cookies.Append("CompanyCode", model.CompanyCode, options);
+        //                        ViewBag.CompanyLogin = true;
+        //                        ViewBag.IsValidCompanyCode = false;
+        //                        return Json(new { success = true, message = "Company code is valid.", model.CompanyCode });
+        //                    }
+        //                }
+        //                dr.Close();
+        //            }
+        //            connection.Close();
+        //            Response.Cookies.Delete("CompanyCode"); 
+        //        }
                 
-                return Json(new { success = false, message = "Invalid company code!" });
-            }
-        }
+        //        return Json(new { success = false, message = "Invalid company code!" });
+        //    }
+        //}
+
         [HttpPost]
         public IActionResult Authenticate([FromBody] LoginModel model)
         {
@@ -434,6 +436,133 @@ namespace Bizsol_ESMS.Controllers
 
             return string.Empty;
         }
+
+        [HttpPost]
+        public IActionResult ValidateCompanyCode([FromBody] BizSolERPLoginDetails model)
+        {
+            if (model == null || string.IsNullOrWhiteSpace(model.CompanyCode))
+            {
+                return Json(new { success = false, message = "Company code is required!" });
+            }
+
+            // ERP MySQL Connection
+            string erpConnectionString = GetCompanyConnectionString(model.CompanyCode);
+
+            // DMS MySQL Connection
+            string dmsConnectionString = GetDocCompanyConnectionString(model.CompanyCode);
+
+            if (string.IsNullOrEmpty(erpConnectionString))
+            {
+                Response.Cookies.Delete("CompanyCode");
+
+                return Json(new { success = false, message = "Invalid company code!" });
+            }
+
+            // ERP Connection Session
+            HttpContext.Session.SetString("ConnectionString", erpConnectionString);
+
+
+            if (string.IsNullOrWhiteSpace(dmsConnectionString))
+            {
+                return Json(new
+                {
+                    success = false,
+                    message = "DMS connection details not found!"
+                });
+            }
+
+            HttpContext.Session.SetString("DocConnectionString", dmsConnectionString);
+            // Company Name
+            string sqlConnection = _configuration.GetConnectionString("DefaultConnectionSQL");
+
+            using (var connection = new SqlConnection(sqlConnection))
+            {
+                connection.Open();
+
+                string query = @"SELECT CompanyName FROM BizSolESMSLoginDetails
+                         WHERE CompanyCode = @CompanyCode";
+
+                using (var command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@CompanyCode", model.CompanyCode);
+
+                    string companyName = command.ExecuteScalar()?.ToString() ?? "";
+
+                    HttpContext.Session.SetString("EsmsCompanyName", companyName);
+                }
+            }
+
+            CookieOptions options = new CookieOptions
+            {
+                Expires = DateTime.UtcNow.AddHours(1),
+                HttpOnly = true,
+                Secure = true,
+                SameSite = Microsoft.AspNetCore.Http.SameSiteMode.Strict
+            };
+
+            Response.Cookies.Append("CompanyCode", model.CompanyCode, options);
+
+            return Json(new
+            {
+                success = true,
+                message = "Company code is valid.",
+                CompanyCode = model.CompanyCode
+            });
+        }
+
+        private string GetDocCompanyConnectionString(string companyCode)
+        {
+            if (string.IsNullOrWhiteSpace(companyCode))
+                return string.Empty;
+
+            string sqlConnection = _configuration.GetConnectionString("DefaultConnectionSQL");
+            string mySqlConnection = _configuration.GetConnectionString("DocConnectionString");
+
+            if (string.IsNullOrWhiteSpace(mySqlConnection))
+                return string.Empty;
+
+            using (var connection = new SqlConnection(sqlConnection))
+            {
+                connection.Open();
+
+                string query = @"
+            SELECT DocAddress, DocSQLPort, DocLoginDatabase,
+                   DocUserID, DocPassword
+            FROM BizSolESMSLoginDetails
+            WHERE CompanyCode = @CompanyCode";
+
+                using (var command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@CompanyCode", companyCode);
+
+                    using (SqlDataReader dr = command.ExecuteReader())
+                    {
+                        if (dr.Read())
+                        {
+                            mySqlConnection = mySqlConnection.Replace(
+                                "DocAddress", dr["DocAddress"]?.ToString() ?? "");
+
+                            mySqlConnection = mySqlConnection.Replace(
+                                "DocSQLPort", dr["DocSQLPort"]?.ToString() ?? "");
+
+                            mySqlConnection = mySqlConnection.Replace(
+                                "DocLoginDatabase", dr["DocLoginDatabase"]?.ToString() ?? "");
+
+                            mySqlConnection = mySqlConnection.Replace(
+                                "DocUserID", dr["DocUserID"]?.ToString() ?? "");
+
+                            mySqlConnection = mySqlConnection.Replace(
+                                "DocPassword", dr["DocPassword"]?.ToString() ?? "");
+
+                            return mySqlConnection;
+                        }
+                    }
+                }
+            }
+
+            return string.Empty;
+        }
+
 
     }
 }
