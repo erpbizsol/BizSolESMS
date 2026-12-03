@@ -1,6 +1,7 @@
-﻿var authKeyData;
-try { authKeyData = JSON.parse(sessionStorage.getItem('authKey')); } catch (e) { authKeyData = {}; }
-if (!authKeyData) authKeyData = {};
+﻿// NOTE: Menu.js (layout) me bhi global `authKeyData` (raw string) hai - naam clash na ho isliye alag naam.
+const AAI_AUTH_RAW = sessionStorage.getItem('authKey');          // raw string -> 'Auth-Key' header
+let AAI_AUTH = {};                                               // parsed object -> UserMaster_Code etc.
+try { AAI_AUTH = JSON.parse(AAI_AUTH_RAW) || {}; } catch (e) { AAI_AUTH = {}; }
 
 const appBaseURL = sessionStorage.getItem('AppBaseURL');
 const AAI_API = appBaseURL + '/api/AccountAppIntegration';
@@ -8,7 +9,19 @@ const AAI_API = appBaseURL + '/api/AccountAppIntegration';
 const AAI_KEY_COLUMN = 'Code';         
 
 let G_AaiRows = [];                   
-let G_AaiSelected = new Set();        
+let G_AaiSelected = new Set();
+let AAI_GRID_XHR = null;
+
+/** Error row = sirf Status/Msg. View ki row me Status = 'N' ho to bhi grid dikhao. */
+function aaiPayloadError(response) {
+    if (!Array.isArray(response) || response.length === 0) return 'Record not found...!';
+    var row = response[0] || {};
+    var ignore = { Status: 1, status: 1, Msg: 1, Message: 1, message: 1, Inserted: 1, Updated: 1, Skipped: 1 };
+    var hasBusiness = Object.keys(row).some(function (k) { return !ignore[k]; });
+    if (hasBusiness) return '';
+    if (row.Status === 'N' || row.status === 'N') return row.Msg || row.Message || row.message || 'Record not found...!';
+    return '';
+}        
 
 /* ============================== helpers ============================== */
 function aaiPad2(n) { return String(n).padStart(2, '0'); }
@@ -34,7 +47,7 @@ function aaiEsc(v) {
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
-function aaiAuthHeader(xhr) { xhr.setRequestHeader('Auth-Key', authKeyData); }
+function aaiAuthHeader(xhr) { xhr.setRequestHeader('Auth-Key', AAI_AUTH_RAW); }
 
 /** "UOM Master", "Inventory Master", "Party Master" = master (date lagti nahi). Baaki vouchers = date wale. */
 function aaiIsMasterTemplate() {
@@ -101,14 +114,16 @@ function aaiLoadGrid(showMsg) {
     var fromDate = aaiDmyToIso($('#txtAaiFromDate').val());
     var toDate = aaiDmyToIso($('#txtAaiToDate').val());
 
+    if (AAI_GRID_XHR) AAI_GRID_XHR.abort();
     blockUI();
-    $.ajax({
+    AAI_GRID_XHR = $.ajax({
         url: `${AAI_API}/GetTemplateData?Template=${encodeURIComponent(template)}&FromDate=${fromDate}&ToDate=${toDate}`,
         type: 'GET',
         dataType: 'json',
         beforeSend: aaiAuthHeader,
         success: function (response) {
-            if (Array.isArray(response) && response.length > 0 && response[0].Status !== 'N') {
+            var err = aaiPayloadError(response);
+            if (!err) {
                 G_AaiRows = response;
                 G_AaiSelected.clear();
                 $('#aaiTemplateTitle').text($('#ddlAaiTemplate option:selected').text());
@@ -116,14 +131,27 @@ function aaiLoadGrid(showMsg) {
                 $('#aaiGridCard').show();
             } else {
                 aaiClearGrid();
-                toastr.error((response && response[0] && response[0].Msg) || 'Record not found...!');
+                toastr.error(err);
             }
         },
-        error: function () {
+        error: function (xhr, status) {
+            if (status === 'abort') return;
             aaiClearGrid();
-            toastr.error('Error in api/AccountAppIntegration/GetTemplateData');
+            var msg = 'Error in api/AccountAppIntegration/GetTemplateData';
+            try {
+                var j = JSON.parse(xhr.responseText);
+                var r = Array.isArray(j) ? j[0] : j;
+                if (r && (r.Msg || r.Message || r.title)) msg = r.Msg || r.Message || r.title;
+            } catch (e) {
+                var t = String(xhr.responseText || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+                if (t) msg = t.substring(0, 300);
+            }
+            toastr.error(msg);
         },
-        complete: function () { unblockUI(); }
+        complete: function (xhr, status) {
+            if (AAI_GRID_XHR === xhr) AAI_GRID_XHR = null;
+            if (status !== 'abort') unblockUI();
+        }
     });
 }
 
@@ -219,13 +247,18 @@ function aaiSyncToSql() {
 
     if (!aaiValidateDates()) return;
 
+    // login user ka UserMaster_Code (sessionStorage 'authKey' se)
+    var loginUserCode = parseInt(AAI_AUTH.UserMaster_Code) || 0;
+    if (!loginUserCode) { toastr.error('Login user code not found. Please login again.'); return; }
+
     var payload = {
         Template: template,
         TemplateName: ($('#ddlAaiTemplate option:selected').text() || '').trim(),
         FromDate: aaiDmyToIso($('#txtAaiFromDate').val()),
         ToDate: aaiDmyToIso($('#txtAaiToDate').val()),
         Codes: codes.map(String),
-        UserCode: parseInt(authKeyData.UserMaster_Code) || 0
+        UserCode: loginUserCode,
+        UserMaster_Code: loginUserCode
     };
 
     if (!confirm('Send ' + codes.length + ' record(s) to Application?')) return;
@@ -277,6 +310,7 @@ function aaiReset() {
 
 /* ============================== init ============================== */
 $(document).ready(function () {
+    $('#ERPHeading').text('Account App Integration');
     aaiInitDatePickers();
     aaiLoadTemplates();
 

@@ -1689,6 +1689,9 @@ function parseCSV(csvData) {
                 value = value.split(/\s+/)[0];
                 value = convertDateFormat1(value);
             }
+            if (isSingleClientType() && isNetPriceUnitHeader(header)) {
+                value = stripRsAmount(value);
+            }
 
             obj[header] = value;
             return obj;
@@ -1706,9 +1709,12 @@ function convertToKeyValuePairs(data) {
         return headers.reduce((obj, header, index) => {
             let value = row[index] ? cleanValue(row[index].toString()) : "";
 
-            if ($("#txtClientType").val() == 'S') {
+            if (isSingleClientType()) {
                 if (header.toLowerCase().includes("parentorderdate") && value) {
                     value = convertDateFormat2(value.split(/\s+/)[0]);
+                }
+                if (isNetPriceUnitHeader(header)) {
+                    value = stripRsAmount(value);
                 }
             } else {
                 if (header.toLowerCase().includes("date") && value) {
@@ -1725,6 +1731,22 @@ function cleanHeader(header) {
 }
 function cleanValue(value) {
     return value.replace(/^"|"$/g, '').trim();
+}
+function isSingleClientType() {
+    const code = String($("#txtClientType").val() || '').trim().toLowerCase();
+    if (code === 's' || code === 'single') return true;
+    const text = String($("#txtClientType option:selected").text() || '').trim().toLowerCase();
+    return text === 'single' || text.indexOf('single ') === 0;
+}
+function isNetPriceUnitHeader(header) {
+    const h = String(header || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+    return h === 'netpriceunit' || h === 'netunitprice';
+}
+// Excel currency format comes through as "Rs.759.38"; CAST of that string saves 0.
+function stripRsAmount(value) {
+    let s = String(value == null ? '' : value).replace(/\u00a0/g, ' ').trim();
+    s = s.replace(/rs\.?/ig, '').replace(/₹/g, '').replace(/,/g, '').trim();
+    return s;
 }
 function createTable(response) {
     if (response.length > 0) {
