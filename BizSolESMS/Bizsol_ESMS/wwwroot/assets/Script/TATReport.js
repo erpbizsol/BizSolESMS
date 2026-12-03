@@ -87,18 +87,7 @@ $(document).ready(function () {
         };
         if (filteredData.length > 0) {
            
-            updatedResponse = filteredData.map(item => {
-                const isDisabled = item["DISPATCH DATE"] === '' ? 'disabled' : '';
-
-                return {
-                    ...item,
-                    "DISPATCH DATE": `<input type="date" class="box_border form-control form-control-sm" value="${item["DISPATCH DATE"]}" id="txtDispatchDate_${item.Code}" onchange="SaveData(this);" autocomplete="off"/>`,
-                    POD: `<input type="date" class="box_border form-control form-control-sm" ${isDisabled} value="${item.POD}" id="txtPODDate_${item.Code}" onchange="SaveData(this);" autocomplete="off"/>`,
-                    REDISPATCH: `<input type="date" class="box_border form-control form-control-sm" ${isDisabled} value="${item.REDISPATCH}" id="txtRedispatch_${item.Code}" onchange="SaveData(this);" autocomplete="off"/>`,
-                    "VEHICLE NO": `<input type="text" maxlength="10" class="box_border form-control form-control-sm" ${isDisabled} value="${item["VEHICLE NO"]}" id="txtVehicleNo_${item.Code}" onfocusout="SaveData(this);" autocomplete="off"/>`,
-                    REMARK: `<input type="text" maxlength="100" class="box_border form-control form-control-sm" ${isDisabled} value="${item.REMARK}" id="txtRemark_${item.Code}" onfocusout="SaveData(this);" autocomplete="off"/>`
-                };
-            });
+            updatedResponse = filteredData.map(MapTATRow);
         }
         if (filteredData.length === 0) {
             $("#table-body").html("<tr><td colspan='10' style='text-align:center;'>No matching records found</td></tr>");
@@ -107,6 +96,53 @@ $(document).ready(function () {
         BizsolCustomFilterGrid.CreateDataTable("table-header", "table-body", updatedResponse, Button, showButtons, StringFilterColumn, NumericFilterColumn, DateFilterColumn, StringdoubleFilterColumn, hiddenColumns, ColumnAlignment);
     });
 });
+// MySQL table the TAT row belongs to. Stored in SQL Server DocumentMaster.MasterTableName,
+// with MasterTableCode = tatmaster.Code, so the attachment links back to that MySQL row.
+const TAT_ATTACHMENT_MASTER = 'tatmaster';
+
+/** Builds one grid row: editable inputs + the POD ATTACHMENT column right after POD. */
+function MapTATRow(item) {
+    const isDisabled = item["DISPATCH DATE"] === '' ? 'disabled' : '';
+    const cells = {
+        "DISPATCH DATE": `<input type="date" class="box_border form-control form-control-sm" value="${item["DISPATCH DATE"]}" id="txtDispatchDate_${item.Code}" onchange="SaveData(this);" autocomplete="off"/>`,
+        POD: `<input type="date" class="box_border form-control form-control-sm" ${isDisabled} value="${item.POD}" id="txtPODDate_${item.Code}" onchange="SaveData(this);" autocomplete="off"/>`,
+        REDISPATCH: `<input type="date" class="box_border form-control form-control-sm" ${isDisabled} value="${item.REDISPATCH}" id="txtRedispatch_${item.Code}" onchange="SaveData(this);" autocomplete="off"/>`,
+        "VEHICLE NO": `<input type="text" maxlength="10" class="box_border form-control form-control-sm" ${isDisabled} value="${item["VEHICLE NO"]}" id="txtVehicleNo_${item.Code}" onfocusout="SaveData(this);" autocomplete="off"/>`,
+        REMARK: `<input type="text" maxlength="100" class="box_border form-control form-control-sm" ${isDisabled} value="${item.REMARK}" id="txtRemark_${item.Code}" onfocusout="SaveData(this);" autocomplete="off"/>`
+    };
+    // Always enabled (not tied to Dispatch Date) so a POD can be attached/viewed on any row.
+    const attachment = `<button type="button" class="btn btn-sm btn-primary icon-height" title="POD attachment" onclick="OpenPODAttachment(${item.Code});"><i class="fa fa-paperclip"></i></button>`;
+
+    const row = {};
+    Object.keys(item).forEach(key => {
+        row[key] = key in cells ? cells[key] : item[key];
+        if (key === 'POD') row["POD ATTACHMENT"] = attachment;
+    });
+    return row;
+}
+
+/** Opens the shared attachment modal for one TAT row (files go to the SQL Server Doc DB). */
+async function OpenPODAttachment(code) {
+    const { hasPermission } = await CheckOptionPermission('Edit', UserMaster_Code, UserModuleMaster_Code);
+    const base = (sessionStorage.getItem('AppBaseURLMenu') || window.location.origin).replace(/\/+$/, '');
+    blockUI();
+    $.get(`${base}/Report/TATAttachmentModal`, {
+        masterTableName: TAT_ATTACHMENT_MASTER,
+        masterTableCode: code,
+        detailTableName: '',
+        detailTableCode: 0,
+        mode: hasPermission ? 'all' : 'view'
+    }).done(function (html) {
+        if (typeof window.DestroyAllAttachmentControlModals === 'function') {
+            window.DestroyAllAttachmentControlModals();
+        }
+        $('body').append(html);   // the modal's own script opens it
+    }).fail(function (xhr) {
+        console.error("Error:", xhr.responseText);
+        toastr.error("Unable to open attachments.");
+    }).always(unblockUI);
+}
+
 function GetTATReportList(Type, Month,Year) {
     blockUI();
     $.ajax({
@@ -134,22 +170,12 @@ function GetTATReportList(Type, Month,Year) {
                     "TAT ORDER TO PACKED (DAY)": 'right',
                     "TAT INVOICE TO DISPATCH": 'right',
                     "TOTAL BOXES": 'right',
+                    "POD ATTACHMENT": 'center',
                     "TAT ORDER RECEIVED TO DISPATCH": 'right',
                     "Reorder Qty": 'right',
                     "REMARK": 'left;width:100px;',
                 };
-                const updatedResponse = response.map(item => {
-                    const isDisabled = item["DISPATCH DATE"] === '' ? 'disabled' : '';
-
-                    return {
-                        ...item,
-                        "DISPATCH DATE": `<input type="date" class="box_border form-control form-control-sm" value="${item["DISPATCH DATE"]}" id="txtDispatchDate_${item.Code}" onchange="SaveData(this);" autocomplete="off"/>`,
-                        POD: `<input type="date" class="box_border form-control form-control-sm" ${isDisabled} value="${item.POD}" id="txtPODDate_${item.Code}" onchange="SaveData(this);" autocomplete="off"/>`,
-                        REDISPATCH: `<input type="date" class="box_border form-control form-control-sm" ${isDisabled} value="${item.REDISPATCH}" id="txtRedispatch_${item.Code}" onchange="SaveData(this);" autocomplete="off"/>`,
-                        "VEHICLE NO": `<input type="text" maxlength="10" class="box_border form-control form-control-sm" ${isDisabled} value="${item["VEHICLE NO"]}" id="txtVehicleNo_${item.Code}" onfocusout="SaveData(this);" autocomplete="off"/>`,
-                        REMARK: `<input type="text" maxlength="100" class="box_border form-control form-control-sm" ${isDisabled} value="${item.REMARK}" id="txtRemark_${item.Code}" onfocusout="SaveData(this);" autocomplete="off"/>`
-                    };
-                });
+                const updatedResponse = response.map(MapTATRow);
                 BizsolCustomFilterGrid.CreateDataTable("table-header", "table-body", updatedResponse, Button, showButtons, StringFilterColumn, NumericFilterColumn, DateFilterColumn, StringdoubleFilterColumn, hiddenColumns, ColumnAlignment);
 
             } else {
