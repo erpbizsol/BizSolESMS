@@ -174,6 +174,10 @@ namespace Bizsol_ESMS.Controllers
         {
             return View();
         }
+        public IActionResult GatePass()
+        {
+            return View();
+        }
         public IActionResult PageSizeConfiguration()
         {
             return View();

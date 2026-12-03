@@ -20,6 +20,11 @@ $(document).ready(function () {
     });
     $('#txtChallanNo').on('keydown', function (e) {
         if (e.key === "Enter") {
+            $("#txtPreGatePassNo").focus();
+        }
+    });
+    $('#txtPreGatePassNo').on('keydown', function (e) {
+        if (e.key === "Enter") {
             $("#txtsave").focus();
         }
     });
@@ -39,11 +44,15 @@ async function Save() {
     } else if ($("#txtChallanNo").val() === '') {
         toastr.error('Please enter Prefix Challan No !');
         $("#txtChallanNo").focus();
+    } else if ($("#txtPreGatePassNo").val() === '') {
+        toastr.error('Please enter Prefix GatePass No !');
+        $("#txtPreGatePassNo").focus();
     } else {
         const payload = {
             MRNNo: $("#txtMRNNo").val(),
             OrderNo: $("#txtOrderNo").val(),
             ChallanNo: $("#txtChallanNo").val(),
+            PreGatePassNo: $("#txtPreGatePassNo").val(),
         };
         $.ajax({
             url: `${appBaseURL}/api/Configuration/SavePrefixConfiguration`,
@@ -87,6 +96,7 @@ async function Edit() {
                         $("#txtMRNNo").val(item.MRNNo || "");
                         $("#txtOrderNo").val(item.OrderNo || "");
                         $("#txtChallanNo").val(item.ChallanNo || "");
+                        $("#txtPreGatePassNo").val(item.PreGatePassNo || "");
                     }
                 });
             } else {
