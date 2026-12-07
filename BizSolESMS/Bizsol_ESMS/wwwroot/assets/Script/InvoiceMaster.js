@@ -415,6 +415,8 @@ $(document).on('change', '.IsInvoicedInDMS', function () {
         complete: function () {
             if (typeof unblockUI === 'function') unblockUI();
         }
+
+
     });
 });
 function buildGridTableRows(models) {

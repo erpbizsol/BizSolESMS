@@ -1,0 +1,479 @@
+﻿@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Company Database Onboarding Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<style>
+:root {
+    --primary: #0d9488; --primary-dark: #0f766e; --primary-soft: #e6f7f5; --primary-ring: #0d94881f;
+    --accent: #f59e0b; --ink: #0f2a43; --muted: #6b8196; --bg: #eef3f7; --border: #e2e8f0; --card: #ffffff;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+    margin: 0; min-height: 100vh; color: #26394d;
+    font-family: 'Inter', 'Segoe UI', system-ui, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    background:
+        radial-gradient(900px 320px at 10% -10%, #cceee9 0%, transparent 55%),
+        radial-gradient(700px 280px at 100% 0%, #dbeafe 0%, transparent 50%),
+        var(--bg);
+}
+
+/* ---------- Layout ---------- */
+.main { width: min(1180px, 100%); margin: 0 auto; padding: 22px 24px 0; counter-reset: step; }
+
+/* ---------- Header ---------- */
+.page-head {
+    position: relative; overflow: hidden; border-radius: 18px; padding: 16px 20px; margin-bottom: 22px; color: #fff;
+    background:
+        radial-gradient(520px 220px at 100% 0%, #14b8a655 0%, transparent 70%),
+        linear-gradient(120deg, #0b2239 0%, #0f3a4a 55%, #0d6e6a 100%);
+    box-shadow: 0 16px 36px #0b223933;
+}
+.page-head::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background-image: radial-gradient(#ffffff12 1px, transparent 1px); background-size: 20px 20px;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 75%);
+    mask-image: linear-gradient(90deg, transparent, #000 75%);
+}
+.ph-bar { position: relative; z-index: 1; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.ph-icon {
+    flex: none; width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center; font-size: 22px;
+    background: linear-gradient(135deg, #14b8a6, #0ea5e9); box-shadow: 0 8px 18px #14b8a655, inset 0 1px 0 #ffffff55;
+}
+.ph-main { flex: 1 1 180px; min-width: 0; }
+.ph-crumb { font-size: 11.5px; color: #9fc3cf; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ph-crumb i { font-size: 11px; opacity: .85; }
+.ph-crumb b { color: #fff; font-weight: 600; }
+.ph-main h4 { margin: 3px 0 0; font-size: clamp(18px, 3.2vw, 22px); font-weight: 800; letter-spacing: -.3px; color: #fff; }
+
+.ph-steps {
+    display: flex; align-items: center; gap: 0; flex: 1 1 280px; justify-content: center;
+    padding: 4px; border-radius: 40px; background: #ffffff14; border: 1px solid #ffffff22; backdrop-filter: blur(8px);
+}
+.ph-step {
+    display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 40px;
+    text-decoration: none; color: #fff; transition: background .15s;
+}
+.ph-step:hover { background: #ffffff1f; }
+.ph-step .n {
+    flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+    font-weight: 800; font-size: 12px; background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #3b2300;
+    box-shadow: 0 4px 10px #f59e0b55;
+}
+.ph-step b { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.ph-line { flex: none; width: 14px; height: 2px; border-radius: 2px; background: repeating-linear-gradient(90deg, #ffffff55 0 5px, transparent 5px 9px); }
+
+.user-chip {
+    display: flex; align-items: center; gap: 10px; margin-left: auto;
+    background: #ffffff1a; border: 1px solid #ffffff2b; color: #fff; border-radius: 40px;
+    padding: 5px 14px 5px 5px; font-size: 13px; font-weight: 600; backdrop-filter: blur(8px);
+}
+.avatar {
+    width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700;
+    background: linear-gradient(135deg, #0d9488, #0ea5e9);
+}
+.uc-text { display: flex; flex-direction: column; line-height: 1.15; }
+.uc-text small { font-size: 10.5px; color: #9fc3cf; font-weight: 500; }
+
+/* ---------- Section titles ---------- */
+.section-title { display: flex; align-items: center; gap: 12px; margin: 6px 0 14px; }
+.section-title h6 {
+    margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase;
+    color: var(--primary-dark); white-space: nowrap;
+}
+.section-title::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, #cbd5e1, transparent); }
+
+/* ---------- Cards ---------- */
+.card {
+    --c: #0d9488; --c2: #14b8a6; --soft: #e6f7f5; --c-dark: #0f766e;
+    background: var(--card); border: 1px solid var(--border); border-top: 4px solid var(--c);
+    border-radius: 16px; box-shadow: 0 4px 18px #0f2a430a; overflow: hidden; transition: box-shadow .2s, transform .2s;
+}
+.card:hover { box-shadow: 0 12px 30px #0f2a4314; }
+#section1 > .card:nth-of-type(1) { --c: #0d9488; --c2: #14b8a6; --soft: #e6f7f5; --c-dark: #0f766e; }
+#section1 > .card:nth-of-type(2) { --c: #4f46e5; --c2: #818cf8; --soft: #eef2ff; --c-dark: #3730a3; }
+#section1 > .card:nth-of-type(3) { --c: #9333ea; --c2: #c084fc; --soft: #f5ecff; --c-dark: #6b21a8; }
+#section2 > .card:nth-of-type(1) { --c: #0284c7; --c2: #38bdf8; --soft: #e6f4fd; --c-dark: #075985; }
+#section2 > .card:nth-of-type(2) { --c: #d97706; --c2: #fbbf24; --soft: #fff6e0; --c-dark: #92400e; }
+#section2 > .card:nth-of-type(3) { --c: #059669; --c2: #34d399; --soft: #e5f8ef; --c-dark: #065f46; }
+#section3 > .card:nth-of-type(1) { --c: #e11d48; --c2: #fb7185; --soft: #ffeaf0; --c-dark: #9f1239; }
+
+.card-header {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
+    background: linear-gradient(90deg, var(--soft), #fff 72%);
+    border-bottom: 1px solid color-mix(in srgb, var(--c) 12%, #fff);
+    padding: 14px 18px; font-size: 15px; font-weight: 700; color: var(--c-dark);
+}
+.card-header::before {
+    counter-increment: step; content: counter(step); flex: none;
+    width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--c), var(--c2)); color: #fff; font-size: 13px; font-weight: 700;
+    box-shadow: 0 4px 10px color-mix(in srgb, var(--c) 40%, transparent);
+}
+.card-body { padding: 20px; }
+.hint { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+
+/* ---------- Forms ---------- */
+.form-label { font-size: 12.5px; font-weight: 600; color: var(--c-dark); margin-bottom: 6px; }
+.form-control, .form-select {
+    min-height: 44px; border-radius: 10px; border: 1px solid #d6e0e8; background: #fafcfd;
+    font-size: 14px; transition: border-color .15s, box-shadow .15s, background .15s;
+}
+.form-control::placeholder { color: #a3b1c0; }
+.form-control:hover, .form-select:hover { border-color: #aebfcc; background: #fff; }
+.form-control:focus, .form-select:focus {
+    border-color: var(--c); background: #fff;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 15%, transparent);
+}
+.input-group-text {
+    border-radius: 10px 0 0 10px; border-color: #d6e0e8; font-weight: 700; letter-spacing: .4px;
+    background: var(--soft) !important; color: var(--c-dark) !important;
+}
+.input-group > .form-control { border-radius: 0 10px 10px 0; }
+.form-text { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.form-text strong { color: var(--c-dark); font-family: Consolas, monospace; }
+.form-check-input:checked { background-color: var(--c); border-color: var(--c); }
+.form-check-input:focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 15%, transparent); border-color: var(--c); }
+
+.btn { font-size: 14px; font-weight: 600; padding: 10px 16px; border-radius: 10px; transition: all .15s; }
+.btn-primary {
+    background: linear-gradient(135deg, var(--c), var(--c2)); border: 0;
+    box-shadow: 0 6px 14px color-mix(in srgb, var(--c) 35%, transparent);
+}
+.btn-primary:hover, .btn-primary:focus {
+    filter: brightness(.96); transform: translateY(-1px); border: 0;
+    box-shadow: 0 10px 20px color-mix(in srgb, var(--c) 45%, transparent);
+}
+.btn-outline-primary {
+    color: var(--c-dark); border-color: color-mix(in srgb, var(--c) 35%, #fff); background: var(--soft);
+}
+.btn-outline-primary:hover { background: var(--c); border-color: var(--c); color: #fff; }
+.btn-outline-secondary { color: #475d72; border-color: #cfdae3; background: #fff; }
+.btn-success {
+    background: linear-gradient(135deg, #f59e0b, #f97316); border: 0; color: #fff;
+    padding: 12px 26px; font-size: 15px; box-shadow: 0 8px 20px #f59e0b55;
+}
+.btn-success:hover {
+    background: linear-gradient(135deg, #d97706, #ea580c); color: #fff; transform: translateY(-1px);
+    box-shadow: 0 12px 26px #f59e0b70;
+}
+
+/* ---------- Server / tables ---------- */
+.server-card {
+    border: 1px solid color-mix(in srgb, var(--c) 18%, #fff); border-radius: 14px; padding: 18px;
+    background: linear-gradient(180deg, var(--soft), #fff 60%);
+}
+.server-icon {
+    width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; font-size: 22px;
+    background: linear-gradient(135deg, var(--c), var(--c2)); color: #fff;
+}
+.table-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+.table-toolbar .form-control { flex: 1 1 220px; }
+.table-toolbar .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.table-list {
+    border: 1px solid var(--border); border-radius: 12px; overflow: hidden; max-height: min(420px, 55vh);
+    overflow-y: auto; background: #fff; -webkit-overflow-scrolling: touch;
+}
+.table-item { padding: 12px 14px; border-top: 1px solid #edf1f5; font-size: 13px; cursor: pointer; transition: background .12s; }
+.table-item:first-child { border-top: 0; }
+.table-item:hover { background: var(--soft); }
+.table-list::-webkit-scrollbar { width: 8px; }
+.table-list::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+.badge.bg-light {
+    background: var(--soft) !important; color: var(--c-dark) !important;
+    border: 1px solid color-mix(in srgb, var(--c) 35%, #fff) !important;
+    padding: 6px 12px; border-radius: 20px; font-weight: 600;
+}
+
+/* ---------- Review ---------- */
+.summary-row {
+    display: flex; justify-content: space-between; gap: 12px; padding: 11px 2px;
+    border-bottom: 1px dashed color-mix(in srgb, var(--c) 18%, #fff); font-size: 14px;
+}
+.summary-row:last-child { border-bottom: 0; }
+.summary-row .text-secondary { color: var(--muted) !important; }
+.summary-row strong { color: var(--ink); font-weight: 600; word-break: break-word; text-align: right; }
+.card-body h6.fw-bold { color: var(--c-dark); text-transform: uppercase; font-size: 12px; letter-spacing: .9px; }
+.card-body hr { border-color: #e2e8f0; opacity: 1; margin: 16px 0; }
+.alert { border: 0; border-radius: 12px; }
+.alert-warning { background: var(--soft); color: var(--c-dark); border-left: 4px solid var(--c); }
+.alert-info { background: #e8f7ff; color: #075985; border-left: 4px solid #0284c7; }
+
+/* ---------- Sticky create bar ---------- */
+.footer-actions {
+    position: sticky; bottom: 0; z-index: 30;
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+    margin: 18px -24px 0; padding: 14px 24px;
+    background: #fffffff2; backdrop-filter: blur(12px); border-top: 1px solid var(--border);
+    box-shadow: 0 -8px 24px #0f2a4308;
+}
+.footer-actions .note { font-size: 13px; color: var(--muted); }
+.footer-actions .note i { color: var(--primary); margin-right: 6px; }
+
+/* ---------- Modal / footer ---------- */
+.modal-content { border-radius: 18px; box-shadow: 0 30px 80px #0f172a40; }
+.modal-header { border-bottom: 1px solid var(--border); }
+.progress { height: 9px; border-radius: 10px; background: #e6edf3; }
+.progress-bar { background: linear-gradient(90deg, #0d9488, #14b8a6); }
+.text-primary { color: var(--primary) !important; }
+footer.page-foot { padding: 20px 0 24px; text-align: center; color: var(--muted); font-size: 12.5px; }
+
+/* ---------- Responsive ---------- */
+@@media (max-width: 992px) {
+    .ph-steps { order: 3; flex: 1 1 100%; justify-content: flex-start; overflow-x: auto; }
+    .user-chip { margin-left: 0; }
+}
+@@media (max-width: 768px) {
+    .main { padding: 14px 12px 0; }
+    .page-head { padding: 14px; border-radius: 14px; margin-bottom: 16px; }
+    .ph-icon { width: 40px; height: 40px; font-size: 18px; border-radius: 11px; }
+    .ph-step b { display: none; }
+    .ph-step { padding: 4px; }
+    .card { border-radius: 14px; }
+    .card-header { padding: 12px 14px; font-size: 14px; }
+    .card-body { padding: 14px; }
+    .server-card { padding: 14px; }
+    .footer-actions { margin: 16px -12px 0; padding: 12px; }
+    .footer-actions .note { display: none; }
+    .footer-actions .btn-success { width: 100%; }
+    .summary-row { flex-direction: column; gap: 4px; }
+    .summary-row strong { text-align: left; }
+}
+@@media (max-width: 480px) {
+    .ph-crumb { font-size: 11px; }
+    .uc-text { display: none; }
+    .user-chip { padding: 4px; }
+    .ph-steps { width: 100%; justify-content: space-between; }
+    .ph-line { flex: 1; max-width: 28px; }
+    .table-toolbar .btns { width: 100%; }
+    .table-toolbar .btns .btn { flex: 1; }
+}
+</style>
+</head>
+<body>
+
+<main class="main">
+    <header class="page-head">
+        <div class="ph-bar">
+            <div class="ph-icon"><i class="bi bi-building-add"></i></div>
+            <div class="ph-main">
+                <div class="ph-crumb"><i class="bi bi-house-door"></i> Dashboard <i class="bi bi-chevron-right"></i> <b>Company Setup</b></div>
+                <h4>Create New Company</h4>
+            </div>
+            <nav class="ph-steps" aria-label="Setup steps">
+                <a href="#section1" class="ph-step"><span class="n">1</span><b>Company</b></a>
+                <span class="ph-line" aria-hidden="true"></span>
+                <a href="#section2" class="ph-step"><span class="n">2</span><b>Server &amp; Tables</b></a>
+                <span class="ph-line" aria-hidden="true"></span>
+                <a href="#section3" class="ph-step"><span class="n">3</span><b>Review</b></a>
+            </nav>
+            <div class="user-chip"><div class="avatar">A</div><div class="uc-text"><span>Administrator</span><small>Super User</small></div></div>
+        </div>
+    </header>
+
+    <section id="section1">
+        <div class="section-title"><h6>Company Details</h6></div>
+
+        <div class="card mb-3 mb-md-4">
+            <div class="card-header">Company Information</div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label class="form-label">Company Name *</label>
+                        <input id="companyName" class="form-control" placeholder="Enter company name">
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="form-label">Company Code *</label>
+                        <input id="companyCode" class="form-control" placeholder="e.g. ABC001">
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="form-label">New Database Name *</label>
+                        <div class="input-group">
+                            <span class="input-group-text">WB_</span>
+                            <input id="databaseName" class="form-control" placeholder="e.g. CompanyName" autocomplete="off">
+                        </div>
+                        <div class="form-text">Saved as <strong id="dbNamePreview">WB_</strong></div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="form-label">Address Line 1</label>
+                        <input id="address" class="form-control" placeholder="Enter company address">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3 mb-md-4">
+            <div class="card-header">Administrator Account</div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-12 col-sm-6 col-lg-4"><label class="form-label">User ID *</label><input id="userId" class="form-control" placeholder="Enter user ID"></div>
+                    <div class="col-12 col-sm-6 col-lg-4"><label class="form-label">User Name *</label><input id="userName" class="form-control" placeholder="Enter full name"></div>
+                    <div class="col-12 col-sm-6 col-lg-4"><label class="form-label">Mobile Number *</label><input id="mobile" class="form-control" placeholder="Enter mobile number"></div>
+                    <div class="col-12 col-sm-6 col-lg-4"><label class="form-label">Password *</label><input id="password" type="password" class="form-control" placeholder="Enter password" autocomplete="new-password"></div>
+                    <div class="col-12 col-sm-6 col-lg-4"><label class="form-label">Confirm Password *</label><input id="confirmPassword" type="password" class="form-control" placeholder="Confirm password" autocomplete="new-password"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3 mb-md-4">
+            <div class="card-header">Central Registration &middot; Document Server</div>
+            <div class="card-body">
+                <div class="hint mb-3">SQL address, user, password, port and login database are taken from the Source MySQL Server and New Database Name below. Optional fields:</div>
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" id="useDoc">
+                    <label class="form-check-label" for="useDoc">Enter VPN / Document server details (otherwise blank is saved)</label>
+                </div>
+                <div class="row g-3 d-none" id="docRow">
+                    <div class="col-12 col-md-6 col-lg-4"><label class="form-label">VPN SQL IP Address</label><input id="vpnIp" class="form-control"></div>
+                    <div class="col-12 col-md-6 col-lg-4"><label class="form-label">Doc Address</label><input id="docAddress" name="doc_addr_x" class="form-control doc-field" autocomplete="off" readonly placeholder="e.g. 26.146.26.159"></div>
+                    <div class="col-12 col-md-6 col-lg-4"><label class="form-label">Doc SQL Port</label><input id="docPort" type="number" class="form-control"></div>
+                    <div class="col-12 col-md-6 col-lg-4"><label class="form-label">Doc User ID</label><input id="docUser" name="doc_user_x" class="form-control doc-field" autocomplete="off" readonly></div>
+                    <div class="col-12 col-md-6 col-lg-4"><label class="form-label">Doc Password</label><input id="docPass" name="doc_pass_x" type="password" class="form-control doc-field" autocomplete="new-password" readonly></div>
+                    <div class="col-12 col-md-6 col-lg-4"><label class="form-label">Doc Login Database</label><input id="docDb" name="doc_db_x" class="form-control doc-field" autocomplete="off" readonly></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="section2">
+        <div class="section-title"><h6>Source Server &amp; Tables</h6></div>
+
+        <div class="card mb-3 mb-md-4">
+            <div class="card-header">Database Server Configuration</div>
+            <div class="card-body">
+                <div class="server-card">
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <div class="server-icon"><i class="bi bi-database"></i></div>
+                        <div>
+                            <h6 class="fw-bold mb-1">Source MySQL Server</h6>
+                            <small class="text-secondary">Template database server</small>
+                        </div>
+                    </div>
+                    <label class="form-label">Server Profile *</label>
+                    <input id="sourceProfile" class="form-control mb-3" placeholder="Enter server profile name (e.g. Webiz)" autocomplete="off">
+                    <div class="row g-2 mb-3">
+                        <div class="col-12 col-sm-8"><label class="form-label">Host / IP *</label><input id="srcHost" class="form-control" value="202.140.137.117" placeholder="e.g. 202.140.137.117"></div>
+                        <div class="col-12 col-sm-4"><label class="form-label">Port *</label><input id="srcPort" type="number" class="form-control" value="65448" placeholder="3306"></div>
+                        <div class="col-12 col-sm-6"><label class="form-label">Username *</label><input id="srcUser" class="form-control" value="sa" placeholder="Username" autocomplete="off"></div>
+                        <div class="col-12 col-sm-6"><label class="form-label">Password *</label><input id="srcPass" type="password" class="form-control" placeholder="Password" autocomplete="new-password"></div>
+                    </div>
+                    <button class="btn btn-outline-primary w-100" id="btnTest" type="button">
+                        <i class="bi bi-plug me-1"></i> Test Source Connection
+                    </button>
+                    <div id="sourceStatus" class="mt-3 small text-secondary">Not connected</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3 mb-md-4">
+            <div class="card-header">Template Database Selection</div>
+            <div class="card-body">
+                <div class="row align-items-end g-3">
+                    <div class="col-12 col-md-8">
+                        <label class="form-label">Select Template Database *</label>
+                        <select id="templateDatabase" class="form-select" disabled>
+                            <option value="">Connect to source server first</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <button class="btn btn-primary w-100" id="btnLoadTables" type="button">
+                            <i class="bi bi-arrow-repeat me-1"></i> Load Tables
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3 mb-md-4">
+            <div class="card-header">
+                <span>Table Selection</span>
+                <span class="badge bg-light ms-auto" id="selectedCount">0 selected</span>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info small py-2 mb-3"><i class="bi bi-info-circle me-1"></i>All tables, views, procedures, functions and triggers of the template database are always created. <b>Data is copied only for the tables you check.</b></div>
+                <div class="table-toolbar">
+                    <input id="tableSearch" class="form-control" placeholder="Search tables...">
+                    <div class="btns">
+                        <button class="btn btn-sm btn-outline-primary" id="btnSelAll" type="button">Select All</button>
+                        <button class="btn btn-sm btn-outline-secondary" id="btnClrAll" type="button">Clear Selection</button>
+                    </div>
+                </div>
+                <div class="table-list" id="tableList">
+                    <div class="text-center text-secondary p-4">Connect to the source server and load tables.</div>
+                </div>
+            </div>
+        </div>
+
+        <input type="hidden" name="copyMode" value="all">
+    </section>
+
+    <section id="section3">
+        <div class="section-title"><h6>Review &amp; Create</h6></div>
+
+        <div class="card mb-3 mb-md-4">
+            <div class="card-header">Review Company Configuration</div>
+            <div class="card-body">
+                <h6 class="fw-bold mb-3">Company Information</h6>
+                <div id="companySummary"></div>
+                <hr>
+                <h6 class="fw-bold mb-3">Database Configuration</h6>
+                <div id="databaseSummary"></div>
+                <hr>
+                <h6 class="fw-bold mb-3">Tables With Data Copied</h6>
+                <div id="tableSummary" class="small text-secondary"></div>
+                <hr>
+                <h6 class="fw-bold mb-3">Administrator</h6>
+                <div id="userSummary"></div>
+                <div class="alert alert-warning small mt-4 mb-0">
+                    <i class="bi bi-shield-check me-1"></i>
+                    Verify the configuration before creating the company.
+                </div>
+            </div>
+        </div>
+        <div class="footer-actions">
+            <div class="note"><i class="bi bi-info-circle"></i>Existing destination databases will not be overwritten.</div>
+            <button class="btn btn-success" id="btnCreate" type="button"><i class="bi bi-check-circle me-1"></i> Create Company</button>
+        </div>
+    </section>
+
+    <div class="modal fade" id="progressModal" data-bs-backdrop="static" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0">
+                <div class="modal-header"><h5 class="modal-title fw-bold">Company Provisioning</h5></div>
+                <div class="modal-body p-4">
+                    <div class="text-center mb-4">
+                        <div class="display-5 text-primary"><i class="bi bi-database-check"></i></div>
+                        <h6 class="fw-bold mt-2" id="progressTitle">Preparing company database</h6>
+                        <p class="text-secondary small" id="progressText">Please wait while the process runs.</p>
+                    </div>
+                    <div class="progress mb-3">
+                        <div class="progress-bar progress-bar-striped progress-bar-animated" id="progressBar" style="width:0%"></div>
+                    </div>
+                    <div id="progressSteps" class="small"></div>
+                    <div id="finalStatus" class="mt-3"></div>
+                </div>
+                <div class="modal-footer" id="progressFooter" style="display:none">
+                    <button class="btn btn-primary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="page-foot">Company Database Onboarding Manager &middot; ASP.NET Core Integration</footer>
+</main>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/assets/Script/CreateNewCompany.js"></script>
+</body>
+</html>
