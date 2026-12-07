@@ -318,10 +318,12 @@ function loadInvoiceClientDropDown(callback) {
         }
     });
 }
-/** API sends "Yes"/"No" (or Y/N); dropdown uses 'Y'/'N'. */
+/** API sends "Yes"/"No"/"Cancel" (or Y/N/C); dropdown uses 'Y'/'N'/'C'. */
 function normalizeIsInvoicedInDms(v) {
     var s = String(v == null ? '' : v).trim().toUpperCase();
-    return (s === 'YES' || s === 'Y') ? 'Y' : 'N';
+    if (s === 'YES' || s === 'Y') return 'Y';
+    if (s === 'CANCEL' || s === 'C') return 'C';
+    return 'N';
 }
 function mapApiRowsToInvoiceModels(filteredApiRows) {
     return filteredApiRows.map(function (item, i) {
@@ -349,15 +351,17 @@ function mapApiRowsToInvoiceModels(filteredApiRows) {
         };
     });
 }
-/** Y/N dropdown only for ClientType 'O'; other client types show a dash. Disabled until the invoice is generated. */
+/** Y/N/C dropdown only for ClientType 'O'; other client types show a dash. Disabled until the invoice is generated. */
 function buildIsInvoicedInDmsCell(o) {
     if (o.clientType === 'O') {
         var value = o.isInvoicedInDms;
+        if (value !== 'Y' && value !== 'C') value = 'N';
         var code = escInvoiceOptAttr(o.OrderMaster_Code);
         var disabledAttr = o.invoiceSaved ? '' : ' disabled title="Generate the invoice first"';
-        return '<select class="form-control form-control-sm IsInvoicedInDMS"' + disabledAttr + ' data-code="' + code + '" data-prev="' + (value === 'Y' ? 'Y' : 'N') + '" data-dispatch="' + escInvoiceOptAttr(o.DispatchMaster_Code) + '">' +
+        return '<select class="form-control form-control-sm IsInvoicedInDMS"' + disabledAttr + ' data-code="' + code + '" data-prev="' + value + '" data-dispatch="' + escInvoiceOptAttr(o.DispatchMaster_Code) + '">' +
             '<option value="Y"' + (value === 'Y' ? ' selected' : '') + '>Yes</option>' +
-            '<option value="N"' + (value !== 'Y' ? ' selected' : '') + '>No</option>' +
+            '<option value="N"' + (value === 'N' ? ' selected' : '') + '>No</option>' +
+            '<option value="C"' + (value === 'C' ? ' selected' : '') + '>Cancel</option>' +
             '</select>';
     }
     return '—';
@@ -411,6 +415,8 @@ $(document).on('change', '.IsInvoicedInDMS', function () {
         complete: function () {
             if (typeof unblockUI === 'function') unblockUI();
         }
+
+
     });
 });
 function buildGridTableRows(models) {
