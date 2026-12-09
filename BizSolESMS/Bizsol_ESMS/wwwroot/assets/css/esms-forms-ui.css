@@ -1131,6 +1131,31 @@ body .modal {
     align-items: center;
 }
 
+#layout-wrapper.esms-profenna .esms-account-credit-row .esms-account-check-col {
+    min-width: 0;
+}
+
+#layout-wrapper.esms-profenna .esms-account-credit-row .esms-account-check-inline {
+    min-height: calc(1.5em + 0.5rem + 2px);
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding-bottom: 0.25rem;
+}
+
+#layout-wrapper.esms-profenna .esms-account-credit-row .esms-account-check-inline .form-check-input {
+    flex-shrink: 0;
+    margin-top: 0;
+    margin-left: 0;
+}
+
+#layout-wrapper.esms-profenna .esms-account-credit-row .esms-account-check-inline .form-check-label {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #334155;
+    line-height: 1.25;
+}
+
 #layout-wrapper.esms-profenna .esms-item-master-checks .form-check-label {
     font-size: 0.8125rem;
     font-weight: 600;
@@ -1155,6 +1180,10 @@ body .modal {
 
     #layout-wrapper.esms-profenna .esms-item-master-checks .esms-check-field {
         min-height: 2.5rem;
+    }
+
+    #layout-wrapper.esms-profenna .esms-account-credit-row .esms-account-check-inline {
+        min-height: calc(1.5em + 0.5rem + 2px);
     }
 }
 
