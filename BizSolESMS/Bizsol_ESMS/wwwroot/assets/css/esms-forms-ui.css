@@ -1133,18 +1133,30 @@ body .modal {
 
 #layout-wrapper.esms-profenna .esms-account-credit-row .esms-account-check-col {
     min-width: 0;
+    flex: 0 1 auto;
+}
+
+#layout-wrapper.esms-profenna .esms-account-credit-row .esms-account-check-col .esms-account-check-inline {
+    width: max-content;
+    max-width: 100%;
 }
 
 #layout-wrapper.esms-profenna .esms-account-credit-row .esms-account-check-inline {
     min-height: calc(1.5em + 0.5rem + 2px);
     display: flex;
+    flex-direction: row;
     align-items: center;
-    gap: 0.35rem;
-    padding-bottom: 0.25rem;
+    gap: 0.4rem;
+    padding-left: 0;
+}
+
+#layout-wrapper.esms-profenna .esms-account-credit-row .esms-account-check-inline.form-check {
+    padding-left: 0;
 }
 
 #layout-wrapper.esms-profenna .esms-account-credit-row .esms-account-check-inline .form-check-input {
     flex-shrink: 0;
+    float: none;
     margin-top: 0;
     margin-left: 0;
 }
