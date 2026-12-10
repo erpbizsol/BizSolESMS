@@ -6,9 +6,11 @@ try { AAI_AUTH = JSON.parse(AAI_AUTH_RAW) || {}; } catch (e) { AAI_AUTH = {}; }
 const appBaseURL = sessionStorage.getItem('AppBaseURL');
 const AAI_API = appBaseURL + '/api/AccountAppIntegration';
 
-const AAI_KEY_COLUMN = 'Code';         
+const AAI_KEY_COLUMN = 'Code';
+/** Filter.js grid: ye columns dikhengi nahi; Select par filter nahi lagta */
+const AAI_HIDDEN_COLUMNS = ['Code', 'AppConfigID'];
 
-let G_AaiRows = [];                   
+let G_AaiRows = [];
 let G_AaiSelected = new Set();
 let AAI_GRID_XHR = null;
 
@@ -21,7 +23,7 @@ function aaiPayloadError(response) {
     if (hasBusiness) return '';
     if (row.Status === 'N' || row.status === 'N') return row.Msg || row.Message || row.message || 'Record not found...!';
     return '';
-}        
+}
 
 /* ============================== helpers ============================== */
 function aaiPad2(n) { return String(n).padStart(2, '0'); }
@@ -49,10 +51,14 @@ function aaiEsc(v) {
 }
 function aaiAuthHeader(xhr) { xhr.setRequestHeader('Auth-Key', AAI_AUTH_RAW); }
 
-/** "UOM Master", "Inventory Master", "Party Master" = master (date lagti nahi). Baaki vouchers = date wale. */
-function aaiIsMasterTemplate() {
-    var desp = ($('#ddlAaiTemplate option:selected').text() || '').trim();
-    return /master$/i.test(desp);
+function aaiFormatCell(v) {
+    if (v == null) return '';
+    var m = /^(\d{4})-(\d{2})-(\d{2})T00:00:00/.exec(String(v));
+    return m ? m[3] + '-' + m[2] + '-' + m[1] : v;
+}
+
+function aaiIsIsoDateValue(v) {
+    return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(String(v == null ? '' : v));
 }
 
 /* ============================== filters ============================== */
@@ -64,7 +70,6 @@ function aaiInitDatePickers() {
     $('#txtAaiToDate').datepicker('setDate', aaiTodayDmy());
 }
 
-/** Date filter sabhi templates (master + voucher) me enable rehta hai */
 function aaiApplyTemplateState() {
     $('#txtAaiFromDate, #txtAaiToDate').prop('disabled', false);
 }
@@ -127,8 +132,8 @@ function aaiLoadGrid(showMsg) {
                 G_AaiRows = response;
                 G_AaiSelected.clear();
                 $('#aaiTemplateTitle').text($('#ddlAaiTemplate option:selected').text());
-                aaiRenderGrid();
                 $('#aaiGridCard').show();
+                aaiBindBizsolFilterGrid();
             } else {
                 aaiClearGrid();
                 toastr.error(err);
@@ -158,43 +163,231 @@ function aaiLoadGrid(showMsg) {
 function aaiClearGrid() {
     G_AaiRows = [];
     G_AaiSelected.clear();
-    $('#aaiHead, #aaiBody').empty();
+    $('#table-header, #table-body').empty();
+    $('#paginator-table').empty();
     $('#aaiGridCard').hide();
     aaiUpdateSelectedInfo();
 }
 
-/* ============================== render ============================== */
-function aaiFormatCell(v) {
-    if (v == null) return '';
-    // API date (2026-11-24T00:00:00) -> dd-mm-yyyy
-    var m = /^(\d{4})-(\d{2})-(\d{2})T00:00:00/.exec(String(v));
-    return m ? m[3] + '-' + m[2] + '-' + m[1] : v;
+function aaiSelectKey($chk) {
+    var idx = $chk.attr('data-aai-idx');
+    return idx != null && idx !== '' ? String(idx) : String($chk.val() || '');
 }
 
-function aaiRenderGrid() {
-    // backend se jitne columns aaye sab bind honge (koi hide nahi)
-    var columns = Object.keys(G_AaiRows[0]);
+function aaiRowFromCheckbox($chk) {
+    var idx = parseInt($chk.attr('data-aai-idx'), 10);
+    if (!isNaN(idx) && G_AaiRows[idx]) return G_AaiRows[idx];
+    var code = String($chk.val() || '');
+    return G_AaiRows.find(function (r) { return String(r[AAI_KEY_COLUMN]) === code; });
+}
 
-    var head = '<tr><th class="aai-chk-col"><input type="checkbox" id="chkAaiSelectAll" title="Select All" /></th>';
-    columns.forEach(function (c) { head += '<th>' + aaiEsc(c) + '</th>'; });
-    head += '</tr>';
-    $('#aaiHead').html(head);
+const AAI_STATUS_COLUMN = 'Status Transfer';
 
-    var body = '';
-    G_AaiRows.forEach(function (row, idx) {
-        var st = String(row.StatusTransfer == null ? '' : row.StatusTransfer).trim().toUpperCase();
-        var rowCls = st === 'TRANSFER' ? ' class="aai-status-transfer"'
-            : st === 'PENDING' ? ' class="aai-status-pending"' : '';
-        body += '<tr data-idx="' + idx + '"' + rowCls + '>'
-            + '<td class="aai-chk-col"><input type="checkbox" class="chkAaiRow" value="' + idx + '" title="Select" /></td>';
-        columns.forEach(function (c) {
-            var v = row[c];
-            var cls = (typeof v === 'number') ? ' class="aai-right"' : '';
-            body += '<td' + cls + '>' + aaiEsc(aaiFormatCell(v)) + '</td>';
-        });
-        body += '</tr>';
+function aaiReadStatusTransfer(row) {
+    if (!row) return '';
+    if (row[AAI_STATUS_COLUMN] != null && String(row[AAI_STATUS_COLUMN]).trim() !== '') {
+        return String(row[AAI_STATUS_COLUMN]).trim();
+    }
+    var keys = ['StatusTransfer', 'statusTransfer', 'Status_Transfer'];
+    for (var i = 0; i < keys.length; i++) {
+        if (row[keys[i]] != null && String(row[keys[i]]).trim() !== '') {
+            return String(row[keys[i]]).trim();
+        }
+    }
+    return '';
+}
+
+/** Value = 'Pending' (case-insensitive) → red; else → light green */
+function aaiIsPendingValue(raw) {
+    return String(raw || '').trim().toLowerCase() === 'pending';
+}
+
+function aaiStatusForRow(row) {
+    return aaiIsPendingValue(aaiReadStatusTransfer(row)) ? 'PENDING' : 'OK';
+}
+
+function aaiStatusFromCheckbox($chk, row) {
+    var attr = String($chk.attr('data-aai-status') || '').toUpperCase();
+    if (attr === 'PENDING' || attr === 'OK') return attr;
+    return aaiStatusForRow(row);
+}
+
+function aaiClearRowPaint($tr) {
+    $tr.removeClass('aai-status-transfer aai-status-pending aai-row-selected');
+    $tr.find('td').each(function () {
+        this.style.removeProperty('background-color');
+        this.style.removeProperty('color');
+        this.style.removeProperty('box-shadow');
     });
-    $('#aaiBody').html(body);
+}
+
+/** CSS + inline paint (Webiz striped table ke upar guaranteed) */
+function aaiPaintRowTr($tr, statusKey, selected) {
+    aaiClearRowPaint($tr);
+    var bg = '';
+    var color = '';
+    var shadow = '';
+    if (statusKey === 'PENDING') {
+        $tr.addClass('aai-status-pending');
+        bg = '#f8d7da';
+        color = '#721c24';
+    } else {
+        $tr.addClass('aai-status-transfer');
+        bg = '#d4edda';
+        color = '#155724';
+    }
+    if (selected) {
+        $tr.addClass('aai-row-selected');
+        bg = '#e7f1ff';
+        color = '#084298';
+        shadow = 'inset 0 -2px 0 #0d6efd';
+    }
+    $tr.find('td').each(function () {
+        this.style.setProperty('background-color', bg, 'important');
+        this.style.setProperty('color', color, 'important');
+        if (shadow) this.style.setProperty('box-shadow', shadow, 'important');
+    });
+}
+
+function aaiMapRowForGrid(row, idx) {
+    var code = row[AAI_KEY_COLUMN];
+    var statusKey = aaiStatusForRow(row);
+    var mapped = {
+        Select: '<input type="checkbox" class="chkAaiRow" data-aai-idx="' + idx + '" data-aai-status="'
+            + aaiEsc(statusKey) + '" value="' + aaiEsc(String(code == null ? '' : code)) + '" title="Select" />'
+    };
+    Object.keys(row).forEach(function (k) {
+        var v = row[k];
+        if (typeof v === 'number') {
+            mapped[k] = v;
+        } else if (aaiIsIsoDateValue(v)) {
+            mapped[k] = aaiFormatCell(v);
+        } else {
+            mapped[k] = aaiEsc(aaiFormatCell(v));
+        }
+    });
+    return mapped;
+}
+
+/** Column filter types for Filter.js — Code/AppConfigID hidden; baki sab par filter. */
+function aaiBuildFilterMeta(rawRow) {
+    var StringFilterColumn = [];
+    var NumericFilterColumn = [];
+    var DateFilterColumn = [];
+    var ColumnAlignment = {};
+
+    Object.keys(rawRow).forEach(function (k) {
+        if (AAI_HIDDEN_COLUMNS.indexOf(k) !== -1) return;
+        var v = rawRow[k];
+        if (typeof v === 'number') {
+            NumericFilterColumn.push(k);
+            ColumnAlignment[k] = 'right';
+        } else if (aaiIsIsoDateValue(v)) {
+            DateFilterColumn.push(k);
+        } else {
+            StringFilterColumn.push(k);
+        }
+    });
+
+    return {
+        StringFilterColumn: StringFilterColumn,
+        NumericFilterColumn: NumericFilterColumn,
+        DateFilterColumn: DateFilterColumn,
+        StringdoubleFilterColumn: [],
+        hiddenColumns: AAI_HIDDEN_COLUMNS.slice(),
+        ColumnAlignment: ColumnAlignment
+    };
+}
+
+function aaiInstallFilterGridPaintHook() {
+    if (window._aaiFilterGridPaintHook) return;
+    window._aaiFilterGridPaintHook = true;
+
+    var origPaginated = window.renderTableWithPagination;
+    window.renderTableWithPagination = function (tableId, bodyId) {
+        origPaginated.apply(this, arguments);
+        if (tableId === 'table' && bodyId === 'table-body' && $('.webiz-aai-page').length) {
+            aaiEnhanceGridUi();
+        }
+    };
+
+    var origRender = window.renderTable;
+    window.renderTable = function (items, bodyId) {
+        origRender.apply(this, arguments);
+        if (bodyId === 'table-body' && $('.webiz-aai-page #aaiGridCard').is(':visible')) {
+            aaiEnhanceGridUi();
+        }
+    };
+}
+
+function aaiEnhanceGridUi() {
+    if (!$('.webiz-aai-page #table-body').length) return;
+    var $firstTh = $('.webiz-aai-page #table-header tr th').first();
+    if ($firstTh.length) {
+        $firstTh.html('<input type="checkbox" id="chkAaiSelectAll" title="Select All" />');
+    }
+    aaiRestoreCheckboxUi();
+    aaiApplyRowStatusClasses();
+}
+
+/**
+ * Grid sirf Filter.js (BizsolCustomFilterGrid.CreateDataTable) se bind hoti hai —
+ * custom table HTML / aaiRenderGrid use nahi hota.
+ */
+function aaiBindBizsolFilterGrid() {
+    if (typeof window.BizsolCustomFilterGrid === 'undefined' ||
+        typeof window.renderTableHeader !== 'function') {
+        toastr.error('Filter.js is not loaded. Please refresh the page.');
+        return;
+    }
+    if (!G_AaiRows.length) {
+        aaiClearGrid();
+        return;
+    }
+
+    var updatedResponse = G_AaiRows.map(function (row, idx) { return aaiMapRowForGrid(row, idx); });
+    var meta = aaiBuildFilterMeta(G_AaiRows[0]);
+
+    BizsolCustomFilterGrid.CreateDataTable(
+        'table-header',
+        'table-body',
+        updatedResponse,
+        false,
+        [],
+        meta.StringFilterColumn,
+        meta.NumericFilterColumn,
+        meta.DateFilterColumn,
+        meta.StringdoubleFilterColumn,
+        meta.hiddenColumns,
+        meta.ColumnAlignment,
+        true
+    );
+
+    aaiEnhanceGridUi();
+    aaiUpdateSelectedInfo();
+}
+
+function aaiApplyRowStatusClasses() {
+    $('.webiz-aai-page #table-body tr').each(function () {
+        var $tr = $(this);
+        var $chk = $tr.find('.chkAaiRow').first();
+        if (!$chk.length) {
+            aaiClearRowPaint($tr);
+            return;
+        }
+        var row = aaiRowFromCheckbox($chk);
+        var st = aaiStatusFromCheckbox($chk, row);
+        var selKey = aaiSelectKey($chk);
+        aaiPaintRowTr($tr, st, G_AaiSelected.has(selKey));
+    });
+}
+
+function aaiRestoreCheckboxUi() {
+    $('.webiz-aai-page #table-body .chkAaiRow').each(function () {
+        var $chk = $(this);
+        $chk.prop('checked', G_AaiSelected.has(aaiSelectKey($chk)));
+    });
+    aaiApplyRowStatusClasses();
     aaiUpdateSelectedInfo();
 }
 
@@ -203,31 +396,37 @@ function aaiUpdateSelectedInfo() {
     var total = G_AaiRows.length;
     var sel = G_AaiSelected.size;
     $('#aaiSelectedInfo').text('Selected : ' + sel + ' / ' + total);
-    $('#chkAaiSelectAll').prop('checked', total > 0 && sel === total);
+    var $chkAll = $('#chkAaiSelectAll');
+    if ($chkAll.length) {
+        $chkAll.prop('checked', total > 0 && sel === total);
+    }
 }
 
 function aaiToggleAll(checked) {
     G_AaiSelected.clear();
     if (checked) {
-        G_AaiRows.forEach(function (r, i) { G_AaiSelected.add(i); });
+        G_AaiRows.forEach(function (r, i) { G_AaiSelected.add(String(i)); });
     }
-    $('#aaiBody .chkAaiRow').prop('checked', checked);
-    $('#aaiBody tr').toggleClass('aai-row-selected', checked);
-    aaiUpdateSelectedInfo();
+    aaiRestoreCheckboxUi();
 }
 
 function aaiToggleRow($chk) {
-    var idx = parseInt($chk.val(), 10);
-    if ($chk.is(':checked')) G_AaiSelected.add(idx); else G_AaiSelected.delete(idx);
-    $chk.closest('tr').toggleClass('aai-row-selected', $chk.is(':checked'));
+    var key = aaiSelectKey($chk);
+    if ($chk.is(':checked')) G_AaiSelected.add(key);
+    else G_AaiSelected.delete(key);
+    var $tr = $chk.closest('tr');
+    var row = aaiRowFromCheckbox($chk);
+    var st = aaiStatusFromCheckbox($chk, row);
+    aaiPaintRowTr($tr, st, $chk.is(':checked'));
     aaiUpdateSelectedInfo();
 }
 
-/** Selected rows (grid ki poori row data) */
 function aaiGetSelectedRows() {
-    return G_AaiRows.filter(function (r, i) { return G_AaiSelected.has(i); });
+    return G_AaiRows.filter(function (r, i) {
+        return G_AaiSelected.has(String(i));
+    });
 }
-/** Selected distinct master Codes - export/send ke liye */
+
 function aaiGetSelectedCodes() {
     var codes = [];
     aaiGetSelectedRows().forEach(function (r) {
@@ -247,7 +446,6 @@ function aaiSyncToSql() {
 
     if (!aaiValidateDates()) return;
 
-    // login user ka UserMaster_Code (sessionStorage 'authKey' se)
     var loginUserCode = parseInt(AAI_AUTH.UserMaster_Code) || 0;
     if (!loginUserCode) { toastr.error('Login user code not found. Please login again.'); return; }
 
@@ -293,7 +491,6 @@ function aaiSyncToSql() {
         },
         complete: function () {
             unblockUI();
-            // transfer ke baad grid refresh (StatusTransfer / row color update)
             if (synced) aaiLoadGrid(false);
         }
     });
@@ -311,23 +508,31 @@ function aaiReset() {
 /* ============================== init ============================== */
 $(document).ready(function () {
     $('#ERPHeading').text('Account App Integration');
+    aaiInstallFilterGridPaintHook();
     aaiInitDatePickers();
     aaiLoadTemplates();
 
-    // template select hote hi grid bind
     $('#ddlAaiTemplate').on('change', function () {
         aaiApplyTemplateState();
-        aaiLoadGrid(false);
+        aaiClearGrid();
     });
-    // date badalne par grid refresh
-    $('#txtAaiFromDate, #txtAaiToDate').on('changeDate', function () {
-        if ($('#ddlAaiTemplate').val()) aaiLoadGrid(false);
-    });
+
     $('#btnAaiShow').on('click', function () { aaiLoadGrid(true); });
     $('#btnAaiReset').on('click', aaiReset);
     $('#btnAaiSync').on('click', aaiSyncToSql);
 
-    // select all / single (dynamic rows ke liye delegated)
     $(document).on('change', '#chkAaiSelectAll', function () { aaiToggleAll($(this).is(':checked')); });
-    $(document).on('change', '.chkAaiRow', function () { aaiToggleRow($(this)); });
+    $(document).on('change', '.webiz-aai-page .chkAaiRow', function () { aaiToggleRow($(this)); });
+
+    // Filter.js pagination / column filter ke baad checkbox + row colour dubara lagao
+    $(document).on(
+        'click change',
+        '.webiz-aai-page #paginator-table button, .webiz-aai-page #paginator-table select, .webiz-aai-page #paginator-table .pageSize',
+        function () { setTimeout(aaiEnhanceGridUi, 0); }
+    );
+    $(document).on(
+        'click',
+        '.webiz-aai-page .filter-dropdown .btn, .webiz-aai-page .filter-dropdown-double .btn, .webiz-aai-page .filter-division .dropdown-item',
+        function () { setTimeout(aaiEnhanceGridUi, 50); }
+    );
 });
