@@ -1,10 +1,67 @@
-﻿var authKeyData = JSON.parse(sessionStorage.getItem('authKey'));
+var authKeyData = JSON.parse(sessionStorage.getItem('authKey'));
 let UserMaster_Code = authKeyData.UserMaster_Code;
 let UserType = authKeyData.UserType;
 let UserModuleMaster_Code = 0;
 const appBaseURL = sessionStorage.getItem('AppBaseURL');
 let CityList = [];
 let G_selectedCodes = [];
+
+function ynFromCheckbox($el) {
+    return $el.is(":checked") ? "Y" : "N";
+}
+
+function setCheckboxFromYn($el, val) {
+    $el.prop("checked", String(val || "N").toUpperCase() === "Y");
+}
+
+function applyCreditDaysToggle(clearWhenOff) {
+    const on = $("#chkIsCreditDaysApplicable").is(":checked");
+    $("#txtCreditDays").prop("disabled", !on);
+    if (!on && clearWhenOff) {
+        $("#txtCreditDays").val("");
+    }
+}
+
+function applyCreditLimitToggle(clearWhenOff) {
+    const on = $("#chkIsCreditValueApplicable").is(":checked");
+    $("#txtCreditLimit").prop("disabled", !on);
+    if (!on && clearWhenOff) {
+        $("#txtCreditLimit").val("");
+    }
+}
+
+function resetCreditControls() {
+    $("#chkIsCreditDaysApplicable").prop("checked", false);
+    $("#chkIsCreditValueApplicable").prop("checked", false);
+    $("#txtCreditDays").val("");
+    $("#txtCreditLimit").val("");
+    applyCreditDaysToggle(false);
+    applyCreditLimitToggle(false);
+}
+
+function bindCreditFieldsFromAccount(accountMaster) {
+    if (!accountMaster) {
+        resetCreditControls();
+        return;
+    }
+    const creditDaysVal = accountMaster.CreditDays ?? accountMaster["Credit Days"] ?? "";
+    const creditLimitVal = accountMaster.CreditLimit ?? accountMaster["Credit Limit"] ?? "";
+    let daysApplicable = accountMaster.IsCreditDaysApplicable;
+  let valueApplicable = accountMaster.IsCreditValueApplicable;
+    if (String(daysApplicable || "N").toUpperCase() !== "Y" && parseInt(creditDaysVal, 10) > 0) {
+        daysApplicable = "Y";
+    }
+    if (String(valueApplicable || "N").toUpperCase() !== "Y" && parseFloat(creditLimitVal) > 0) {
+        valueApplicable = "Y";
+    }
+    setCheckboxFromYn($("#chkIsCreditDaysApplicable"), daysApplicable);
+    setCheckboxFromYn($("#chkIsCreditValueApplicable"), valueApplicable);
+    $("#txtCreditDays").val(creditDaysVal);
+    $("#txtCreditLimit").val(creditLimitVal);
+    applyCreditDaysToggle(false);
+    applyCreditLimitToggle(false);
+}
+
 $(document).ready(function () {
 
     $("#ERPHeading").text("Client Master");
@@ -75,6 +132,7 @@ $(document).ready(function () {
             firstInput.focus();
         }
     });
+    GetModuleMasterCode();
     ShowAccountMasterlist('Load');
     GetGroupMasterList();
     GetCountryMasterList();
@@ -150,22 +208,42 @@ $(document).ready(function () {
     $(".btnAddNewRow").click(function (e) {
         DeleteRow(e);
     });
-    GetModuleMasterCode();
     ShowCityMasterlist();
     GetClientTypeDropDownList();
     toggleClientType();
+  resetCreditControls();
+    $("#chkIsCreditDaysApplicable").on("change", function () {
+        applyCreditDaysToggle(true);
+    });
+    $("#chkIsCreditValueApplicable").on("change", function () {
+        applyCreditLimitToggle(true);
+    });
     $("#txtIsClient").change(function () {
         toggleClientType();
     });
     $('#txtClientType').on('keydown', function (e) {
         if (e.key === "Enter") {
-            $("#txtCreditDays").focus();
+            if (!$("#txtCreditDays").prop("disabled")) {
+                $("#txtCreditDays").focus();
+            } else if (!$("#txtCreditLimit").prop("disabled")) {
+                $("#txtCreditLimit").focus();
+            } else {
+                $('#tblorderbooking #Orderdata tr:first input').first().focus();
+            }
         }
     });
     $('#txtCreditDays').on('keydown', function (e) {
         if (e.key === "Enter") {
-            let firstInput = $('#tblorderbooking #Orderdata tr:first input').first();
-            firstInput.focus();
+            if (!$("#txtCreditLimit").prop("disabled")) {
+                $("#txtCreditLimit").focus();
+            } else {
+                $('#tblorderbooking #Orderdata tr:first input').first().focus();
+            }
+        }
+    });
+    $('#txtCreditLimit').on('keydown', function (e) {
+        if (e.key === "Enter") {
+            $('#tblorderbooking #Orderdata tr:first input').first().focus();
         }
     });
     BrandList();
@@ -207,7 +285,8 @@ function ShowAccountMasterlist(Type) {
             xhr.setRequestHeader('Auth-Key', authKeyData);
         },
         success: function (response) {
-            if (response.length > 0) {
+            const rows = Array.isArray(response) ? response : [];
+            if (rows.length > 0) {
                 $("#txtAccounttable").show();
                 const StringFilterColumn = ["Account Name", "Display Name","Client Type"];
                 const NumericFilterColumn = ["Credit Days"];
@@ -222,7 +301,7 @@ function ShowAccountMasterlist(Type) {
                     "Reorder Qty": 'right',
                     "Qty In Box": 'right',
                 };
-                const updatedResponse = response.map(item => ({
+                const updatedResponse = rows.map(item => ({
                     ...item, Action: `<button class="btn btn-primary icon-height mb-1"  title="Edit" onclick="Edit('${item.Code}')"><i class="fa-solid fa-pencil"></i></button>
                     <button class="btn btn-danger icon-height mb-1" title="Delete" onclick="deleteItem('${item.Code}','${item[`Account Name`]}',this)"><i class="fa-regular fa-circle-xmark"></i></button>
                     <button class="btn btn-primary icon-height mb-1"  title="View" onclick="View('${item.Code}')"><i class="fa-solid fa fa-eye"></i></button>
@@ -231,22 +310,39 @@ function ShowAccountMasterlist(Type) {
                 BizsolCustomFilterGrid.CreateDataTable("table-header", "table-body", updatedResponse, Button, showButtons, StringFilterColumn, NumericFilterColumn, DateFilterColumn, StringdoubleFilterColumn, hiddenColumns, ColumnAlignment);
 
             } else {
-                $("#txtAccounttable").hide();
+                $("#txtAccounttable").show();
+                $("#table-header").empty();
+                $("#table-body").html('<tr><td class="text-center text-muted py-3">No client records found.</td></tr>');
+                $("#paginator-table").empty();
                 if (Type != 'Load') {
                     toastr.error("Record not found...!");
                 }
             }
         },
         error: function (xhr, status, error) {
-            console.error("Error:", error);
+            console.error("Error:", error, xhr.responseText);
+            $("#txtAccounttable").show();
+            $("#table-header").empty();
+            $("#table-body").html('<tr><td class="text-center text-danger py-3">Unable to load client list. Check API connection and try again.</td></tr>');
+            toastr.error("Unable to load client list.");
         }
     });
 
 }
 async function CreateItemMaster() {
-    const { hasPermission, msg } = await CheckOptionPermission('New', UserMaster_Code, UserModuleMaster_Code);
-    if (hasPermission == false) {
-        toastr.error(msg);
+    try {
+        if (typeof CheckOptionPermission !== 'function') {
+            toastr.error('Page scripts did not load completely. Please refresh the page.');
+            return;
+        }
+        const { hasPermission, msg } = await CheckOptionPermission('New', UserMaster_Code, UserModuleMaster_Code);
+        if (hasPermission == false) {
+            toastr.error(msg);
+            return;
+        }
+    } catch (err) {
+        console.error('CreateItemMaster permission check failed', err);
+        toastr.error('Unable to verify permission. Please refresh and try again.');
         return;
     }
     $("#tab1").text("NEW");
@@ -276,7 +372,10 @@ async function CreateItemMaster() {
     $("#txtPANNo").prop("disabled", false);
     $("#txtIsClient").prop("disabled", false);
     $("#txtIsVendor").prop("disabled", false);
-    $("#txtCreditDays").prop("disabled", false);
+    $("#chkIsCreditDaysApplicable").prop("disabled", false);
+    $("#chkIsCreditValueApplicable").prop("disabled", false);
+    resetCreditControls();
+    toggleClientType();
     disableFields(false);
     $("#txtheaderdiv").show();
   
@@ -342,7 +441,7 @@ function BackMaster() {
     $("#txtPANNo").prop("disabled", false);
     $("#txtIsClient").prop("disabled", false);
     $("#txtIsVendor").prop("disabled", false);
-    $("#txtCreditDays").prop("disabled", false);
+    resetCreditControls();
 }
 
 async function Edit(code) {
@@ -373,7 +472,9 @@ async function Edit(code) {
                     $("#txtPANNo").val(accountMaster.PANNo || "");
                     $("#txtIsMSME").val(accountMaster.IsMSME || "");
                     $("#txtClientType").val(accountMaster.ClientType);
-                    $("#txtCreditDays").val(accountMaster.CreditDays ?? accountMaster["Credit Days"] ?? "");
+                    bindCreditFieldsFromAccount(accountMaster);
+                    $("#chkIsCreditDaysApplicable").prop("disabled", false);
+                    $("#chkIsCreditValueApplicable").prop("disabled", false);
                     let codes = [];
 
                     if (Array.isArray(accountMaster.BrandName)) {
@@ -573,12 +674,12 @@ function ClearData() {
     $("#txtDisplayName").val("");
     $("#txtPANNo").val("");
     $("#txtAccounCode").val("");
-    $("#txtIsClient").prop("checked",true);
-    $("#txtIsVendor").prop("checked", true);
+    $("#txtIsClient").prop("checked", true);
+    $("#txtIsVendor").prop("checked", false);
     $("#txtIsMSME").val("");
     $("#Orderdata").empty();
     $("#txtClientType").val("");
-    $("#txtCreditDays").val("");
+    resetCreditControls();
 }
 function Save() {
     var codes = GetEmpCodes();
@@ -591,11 +692,11 @@ function Save() {
         toastr.error("Please enter  Account Code!");
         $("#txtAccounCode").focus();
         return;
-    }else if (!AccountName) {
+    } else if (!AccountName) {
         toastr.error("Please enter an Account Name!");
         $("#txtAccountName").focus();
         return;
-    }else if (!isValidPAN($("#txtPANNo").val()) && $("#txtPANNo").val() !== '') {
+    } else if (!isValidPAN($("#txtPANNo").val()) && $("#txtPANNo").val() !== '') {
         toastr.error("Please enter valid PAN No!");
         $("#txtPANNo").focus();
         return;
@@ -618,34 +719,31 @@ function Save() {
     } else if (getCheckedCount('chkIsDefault') == 0) {
         toastr.error("At least one default field is correctly checked!");
         return;
-    }
-    //else if ($("#txtIsClient").is(":checked")) {
-    // $("#txtClientType").prop("disabled", false);
-   // const ClientType = $("#txtClientType").val();
-    else if (!ClientType) {
+    } else if (!ClientType) {
         toastr.error("Please select  Client Type!");
         $("#txtClientType").focus();
         return;
     }
-    // else {
-    // $("#txtClientType").prop("disabled", true);
-           
-    //}
-    //}
-    //else if (codes == "") {
-    //    toastr.error("Please select  Brand !");
-    //    return;
-    //}
+    if ($("#chkIsCreditDaysApplicable").is(":checked")) {
+        const creditDays = parseInt($("#txtCreditDays").val(), 10);
+        if (isNaN(creditDays) || creditDays <= 0) {
+            toastr.error("Please enter Credit Days greater than zero.");
+            $("#txtCreditDays").focus();
+            return;
+        }
+    }
+    if ($("#chkIsCreditValueApplicable").is(":checked")) {
+        const creditLimit = parseFloat($("#txtCreditLimit").val());
+        if (isNaN(creditLimit) || creditLimit <= 0) {
+            toastr.error("Please enter Credit Limit greater than zero.");
+            $("#txtCreditLimit").focus();
+            return;
+        }
+    }
     let validationFailed = false;
     $("#tblorderbooking tbody tr").each(function () {
         const row = $(this);
-        //if (row.find(".txtAddressCode").val() == '') {
-        //    toastr.error("Please enter Address Code !");
-        //    row.find(".txtAddressCode").focus();
-        //    validationFailed = true;
-        //    return;
-        //} else
-         if (row.find(".txtAddressLine1").val() == '') {
+        if (row.find(".txtAddressLine1").val() == '') {
             toastr.error("Please enter Address Line1 !");
             row.find(".txtAddressLine1").focus();
             validationFailed = true;
@@ -655,15 +753,9 @@ function Save() {
             row.find(".txtCity").focus();
             validationFailed = true;
             return;
-        }
-        else if (row.find(".txtState").val() == '') {
+        } else if (row.find(".txtState").val() == '') {
             toastr.error("Please select State !");
             row.find(".txtState").focus();
-            validationFailed = true;
-            return;
-        } else if (row.find(".txtNation").val() == '') {
-            toastr.error("Please select Nation !");
-            row.find(".txtNation").focus();
             validationFailed = true;
             return;
         } else if (row.find(".txtNation").val() == '') {
@@ -676,14 +768,12 @@ function Save() {
             row.find(".txtPIN").focus();
             validationFailed = true;
             return;
-         }
-         else if (row.find(".txtGSTIN").val() == '') {
-             toastr.error("Please enter GSTIN !");
-             row.find(".txtGSTIN").focus();
-             validationFailed = true;
-             return;
-         }
-        else if (row.find(".txtMobile").val() == '') {
+        } else if (row.find(".txtGSTIN").val() == '') {
+            toastr.error("Please enter GSTIN !");
+            row.find(".txtGSTIN").focus();
+            validationFailed = true;
+            return;
+        } else if (row.find(".txtMobile").val() == '') {
             toastr.error("Please enter Mobile No!");
             row.find(".txtMobile").focus();
             validationFailed = true;
@@ -693,13 +783,7 @@ function Save() {
             row.find(".txtMobile").focus();
             validationFailed = true;
             return;
-         }
-        //    else if (row.find(".txtEmail").val() == '') {
-        //    toastr.error("Please enter Email !");
-        //    row.find(".txtEmail").focus();
-        //    validationFailed = true;
-        //    return;
-            else if (!isEmail(row.find(".txtEmail").val()) && row.find(".txtEmail").val() !== '') {
+        } else if (!isEmail(row.find(".txtEmail").val()) && row.find(".txtEmail").val() !== '') {
             toastr.error("Please enter valid Email !");
             row.find(".txtEmail").focus();
             validationFailed = true;
@@ -707,19 +791,25 @@ function Save() {
         }
     });
     if (validationFailed) {
-        return; 
+        return;
     }
+    const creditApplicable = $("#chkIsCreditDaysApplicable").is(":checked");
+    const creditValueApplicable = $("#chkIsCreditValueApplicable").is(":checked");
+    // camelCase keys match USP_AccountMaster JSON paths (same pattern as ItemMaster batchApplicable)
     const accountPayload = [{
-        Code: $("#hfCode").val(),
-        AccountCode: $("#txtAccounCode").val(),
-        AccountName: AccountName,
-        ClientType: $("#txtClientType").val(),
-        DisplayName: DisplayName,
-        PANNo: $("#txtPANNo").val(),
-        IsClient: "Y", 
-        IsVendor: "N", 
-        BrandMaster_Code: Brand,
-        CreditDays: $("#txtCreditDays").val() || 0
+        Code: parseInt($("#hfCode").val(), 10) || 0,
+        accountCode: $("#txtAccounCode").val(),
+        accountName: AccountName,
+        clientType: ClientType,
+        displayName: DisplayName,
+        pANNo: $("#txtPANNo").val(),
+        isClient: "Y",
+        isVendor: "N",
+        brandMaster_Code: Brand,
+        creditDays: creditApplicable ? (parseInt($("#txtCreditDays").val(), 10) || 0) : 0,
+        isCreditDaysApplicable: creditApplicable ? "Y" : "N",
+        isCreditValueApplicable: creditValueApplicable ? "Y" : "N",
+        creditLimit: creditValueApplicable ? (parseFloat($("#txtCreditLimit").val()) || 0) : 0
     }];
     // Collect Address Details Data
     const addressData = [];
@@ -961,10 +1051,26 @@ $(document).on("click", ".deleteRow", function () {
     //}
 });
 function GetModuleMasterCode() {
-    var Data = JSON.parse(sessionStorage.getItem('UserModuleMaster'));
-    const result = Data.find(item => item.ModuleDesp === "Client/Vendor Master");
-    if (result) {
-        UserModuleMaster_Code = result.Code;
+    try {
+        const Data = JSON.parse(sessionStorage.getItem('UserModuleMaster') || '[]');
+        const matchNames = [
+            'Client/Vendor Master',
+            'Client Master',
+            'Account Master'
+        ];
+        let result = Data.find(item => matchNames.indexOf(item.ModuleDesp) !== -1);
+        if (!result) {
+            result = Data.find(item => {
+                const url = (item.FormToOpen || item.ModuleURL || '').toLowerCase();
+                return url.indexOf('accountmaster') >= 0;
+            });
+        }
+        if (result) {
+            UserModuleMaster_Code = result.Code;
+        }
+    } catch (e) {
+        console.error('GetModuleMasterCode', e);
+        UserModuleMaster_Code = 0;
     }
 }
 $(document).on('keydown', '#tblorderbooking input', function (e) {
@@ -1312,7 +1418,11 @@ async function View(code) {
                     $("#txtDisplayName").val(accountMaster.DisplayName || "").prop("disabled", true);
                     $("#txtPANNo").val(accountMaster.PANNo || "").prop("disabled", true);
                     $("#txtClientType").val(accountMaster.ClientType || "").prop("disabled", true);
-                    $("#txtCreditDays").val(accountMaster.CreditDays ?? accountMaster["Credit Days"] ?? "").prop("disabled", true);
+                    bindCreditFieldsFromAccount(accountMaster);
+                    $("#chkIsCreditDaysApplicable").prop("disabled", true);
+                    $("#chkIsCreditValueApplicable").prop("disabled", true);
+                    $("#txtCreditDays").prop("disabled", true);
+                    $("#txtCreditLimit").prop("disabled", true);
                     $("#txtIsMSME").val(accountMaster.IsMSME || "").prop("disabled", true);
                     $("#dropdownButton").val(accountMaster.BrandName || "").prop("disabled", true);
                     $("#txtIsClient").prop("disabled", true);
