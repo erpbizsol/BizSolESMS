@@ -1,4 +1,8 @@
-﻿const API = "/CreateNewCompany";
+﻿// Same-origin URL: keeps any virtual-directory prefix (e.g. /esms) and avoids CORS
+const API_URL = (function () {
+    const m = window.location.pathname.match(/^(.*?)\/CreateNewCompany(\/|$)/i);
+    return (m ? m[1] : "") + "/CreateNewCompany";
+})();
 let sourceConnected = false;
 
 function serverPayload() {
@@ -12,7 +16,7 @@ function serverPayload() {
 
 function post(action, data) {
     return $.ajax({
-        url: API + "/" + action,
+        url: API_URL + "/" + action,
         type: "POST",
         contentType: "application/json",
         data: JSON.stringify(data)
@@ -183,7 +187,6 @@ function startProvisioning() {
     const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById("progressModal"));
     modal.show();
 
-    const useDoc = $("#useDoc").is(":checked");
     const payload = Object.assign(serverPayload(), {
         companyName: $("#companyName").val().trim(),
         companyCode: $("#companyCode").val().trim(),
@@ -194,12 +197,12 @@ function startProvisioning() {
         adminUserName: $("#userName").val().trim(),
         adminPassword: $("#password").val(),
         adminMobile: $("#mobile").val().trim(),
-        vpnSqlIpAddress: useDoc ? $("#vpnIp").val() : "",
-        docAddress: useDoc ? $("#docAddress").val() : "",
-        docUserId: useDoc ? $("#docUser").val() : "",
-        docPassword: useDoc ? $("#docPass").val() : "",
-        docLoginDatabase: useDoc ? $("#docDb").val() : "",
-        docSqlPort: useDoc ? $("#docPort").val() : "",
+        vpnSqlIpAddress: "",
+        docAddress: "",
+        docUserId: "",
+        docPassword: "",
+        docLoginDatabase: "",
+        docSqlPort: "",
         copyMode: $("input[name=copyMode]").val(),
         tables: $(".table-check:checked").map(function () { return this.value; }).get()
     });
@@ -244,13 +247,6 @@ $(function () {
     $("#srcHost,#srcPort,#srcUser,#srcPass").on("input", function () {
         sourceConnected = false;
         $("#sourceStatus").attr("class", "mt-3 small text-secondary").text("Not connected");
-    });
-    // stop browser autofill from filling Doc fields with saved SQL Server credentials
-    $(".doc-field").on("focus", function () { $(this).prop("readonly", false); });
-    setTimeout(() => $("#docRow input").val(""), 300);
-    $("#useDoc").on("change", function () {
-        $("#docRow").toggleClass("d-none", !this.checked);
-        if (this.checked) setTimeout(() => $("#docRow input").val(""), 100);
     });
     buildReview();
 });
