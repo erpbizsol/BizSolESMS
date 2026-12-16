@@ -122,6 +122,11 @@ body {
 }
 .card-body { padding: 20px; }
 .hint { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+input::-webkit-contacts-auto-fill-button,
+input::-webkit-credentials-auto-fill-button {
+    visibility: hidden; display: none !important; pointer-events: none; height: 0; width: 0; margin: 0;
+}
+.no-suggest { -webkit-text-security: disc; }
 
 /* ---------- Forms ---------- */
 .form-label { font-size: 12.5px; font-weight: 600; color: var(--c-dark); margin-bottom: 6px; }
@@ -259,6 +264,16 @@ footer.page-foot { padding: 20px 0 24px; text-align: center; color: var(--muted)
     .table-toolbar .btns .btn { flex: 1; }
 }
 </style>
+<script>
+    document.addEventListener("pointerdown", function (e) {
+        var t = e.target;
+        if (t && t.matches && t.matches("input[readonly]")) t.removeAttribute("readonly");
+    }, true);
+    document.addEventListener("focusin", function (e) {
+        var t = e.target;
+        if (t && t.matches && t.matches("input[readonly]")) t.removeAttribute("readonly");
+    }, true);
+</script>
 </head>
 <body>
 
@@ -281,6 +296,7 @@ footer.page-foot { padding: 20px 0 24px; text-align: center; color: var(--muted)
         </div>
     </header>
 
+    <form id="companyForm" autocomplete="off" method="post" action="#" onsubmit="return false;">
     <section id="section1">
         <div class="section-title"><h6>Company Details</h6></div>
 
@@ -290,23 +306,23 @@ footer.page-foot { padding: 20px 0 24px; text-align: center; color: var(--muted)
                 <div class="row g-3">
                     <div class="col-12 col-md-6">
                         <label class="form-label">Company Name *</label>
-                        <input id="companyName" class="form-control" placeholder="Enter company name">
+                        <input id="companyName" class="form-control" placeholder="Enter company name" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
                     </div>
                     <div class="col-12 col-md-6">
                         <label class="form-label">Company Code *</label>
-                        <input id="companyCode" class="form-control" placeholder="e.g. ABC001">
+                        <input id="companyCode" class="form-control" placeholder="e.g. ABC001" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
                     </div>
                     <div class="col-12 col-md-6">
                         <label class="form-label">New Database Name *</label>
                         <div class="input-group">
                             <span class="input-group-text">WB_</span>
-                            <input id="databaseName" class="form-control" placeholder="e.g. CompanyName" autocomplete="off">
+                            <input id="databaseName" class="form-control" placeholder="e.g. CompanyName" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
                         </div>
                         <div class="form-text">Saved as <strong id="dbNamePreview">WB_</strong></div>
                     </div>
                     <div class="col-12 col-md-6">
                         <label class="form-label">Address Line 1</label>
-                        <input id="address" class="form-control" placeholder="Enter company address">
+                        <input id="address" class="form-control" placeholder="Enter company address" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
                     </div>
                 </div>
             </div>
@@ -316,33 +332,15 @@ footer.page-foot { padding: 20px 0 24px; text-align: center; color: var(--muted)
             <div class="card-header">Administrator Account</div>
             <div class="card-body">
                 <div class="row g-3">
-                    <div class="col-12 col-sm-6 col-lg-4"><label class="form-label">User ID *</label><input id="userId" class="form-control" placeholder="Enter user ID"></div>
-                    <div class="col-12 col-sm-6 col-lg-4"><label class="form-label">User Name *</label><input id="userName" class="form-control" placeholder="Enter full name"></div>
-                    <div class="col-12 col-sm-6 col-lg-4"><label class="form-label">Mobile Number *</label><input id="mobile" class="form-control" placeholder="Enter mobile number"></div>
-                    <div class="col-12 col-sm-6 col-lg-4"><label class="form-label">Password *</label><input id="password" type="password" class="form-control" placeholder="Enter password" autocomplete="new-password"></div>
-                    <div class="col-12 col-sm-6 col-lg-4"><label class="form-label">Confirm Password *</label><input id="confirmPassword" type="password" class="form-control" placeholder="Confirm password" autocomplete="new-password"></div>
+                    <div class="col-12 col-sm-6 col-lg-4"><label class="form-label">User ID *</label><input id="userId" class="form-control" placeholder="Enter user ID" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')"></div>
+                    <div class="col-12 col-sm-6 col-lg-4"><label class="form-label">User Name *</label><input id="userName" class="form-control" placeholder="Enter full name" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')"></div>
+                    <div class="col-12 col-sm-6 col-lg-4"><label class="form-label">Mobile Number *</label><input id="mobile" class="form-control" placeholder="Enter mobile number" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')"></div>
+                    <div class="col-12 col-sm-6 col-lg-4"><label class="form-label">Password *</label><input id="password" type="text" class="form-control no-suggest" placeholder="Enter password" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')"></div>
+                    <div class="col-12 col-sm-6 col-lg-4"><label class="form-label">Confirm Password *</label><input id="confirmPassword" type="text" class="form-control no-suggest" placeholder="Confirm password" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')"></div>
                 </div>
             </div>
         </div>
 
-        <div class="card mb-3 mb-md-4">
-            <div class="card-header">Central Registration &middot; Document Server</div>
-            <div class="card-body">
-                <div class="hint mb-3">SQL address, user, password, port and login database are taken from the Source MySQL Server and New Database Name below. Optional fields:</div>
-                <div class="form-check form-switch mb-3">
-                    <input class="form-check-input" type="checkbox" id="useDoc">
-                    <label class="form-check-label" for="useDoc">Enter VPN / Document server details (otherwise blank is saved)</label>
-                </div>
-                <div class="row g-3 d-none" id="docRow">
-                    <div class="col-12 col-md-6 col-lg-4"><label class="form-label">VPN SQL IP Address</label><input id="vpnIp" class="form-control"></div>
-                    <div class="col-12 col-md-6 col-lg-4"><label class="form-label">Doc Address</label><input id="docAddress" name="doc_addr_x" class="form-control doc-field" autocomplete="off" readonly placeholder="e.g. 26.146.26.159"></div>
-                    <div class="col-12 col-md-6 col-lg-4"><label class="form-label">Doc SQL Port</label><input id="docPort" type="number" class="form-control"></div>
-                    <div class="col-12 col-md-6 col-lg-4"><label class="form-label">Doc User ID</label><input id="docUser" name="doc_user_x" class="form-control doc-field" autocomplete="off" readonly></div>
-                    <div class="col-12 col-md-6 col-lg-4"><label class="form-label">Doc Password</label><input id="docPass" name="doc_pass_x" type="password" class="form-control doc-field" autocomplete="new-password" readonly></div>
-                    <div class="col-12 col-md-6 col-lg-4"><label class="form-label">Doc Login Database</label><input id="docDb" name="doc_db_x" class="form-control doc-field" autocomplete="off" readonly></div>
-                </div>
-            </div>
-        </div>
     </section>
 
     <section id="section2">
@@ -360,12 +358,12 @@ footer.page-foot { padding: 20px 0 24px; text-align: center; color: var(--muted)
                         </div>
                     </div>
                     <label class="form-label">Server Profile *</label>
-                    <input id="sourceProfile" class="form-control mb-3" placeholder="Enter server profile name (e.g. Webiz)" autocomplete="off">
+                    <input id="sourceProfile" class="form-control mb-3" placeholder="Enter server profile name (e.g. Webiz)" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
                     <div class="row g-2 mb-3">
-                        <div class="col-12 col-sm-8"><label class="form-label">Host / IP *</label><input id="srcHost" class="form-control" value="202.140.137.117" placeholder="e.g. 202.140.137.117"></div>
-                        <div class="col-12 col-sm-4"><label class="form-label">Port *</label><input id="srcPort" type="number" class="form-control" value="65448" placeholder="3306"></div>
-                        <div class="col-12 col-sm-6"><label class="form-label">Username *</label><input id="srcUser" class="form-control" value="sa" placeholder="Username" autocomplete="off"></div>
-                        <div class="col-12 col-sm-6"><label class="form-label">Password *</label><input id="srcPass" type="password" class="form-control" placeholder="Password" autocomplete="new-password"></div>
+                        <div class="col-12 col-sm-8"><label class="form-label">Host / IP *</label><input id="srcHost" class="form-control" value="202.140.137.117" placeholder="e.g. 202.140.137.117" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')"></div>
+                        <div class="col-12 col-sm-4"><label class="form-label">Port *</label><input id="srcPort" type="text" inputmode="numeric" class="form-control" value="65448" placeholder="3306" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')"></div>
+                        <div class="col-12 col-sm-6"><label class="form-label">Username *</label><input id="srcUser" class="form-control" value="sa" placeholder="Username" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')"></div>
+                        <div class="col-12 col-sm-6"><label class="form-label">Password *</label><input id="srcPass" type="text" class="form-control no-suggest" placeholder="Password" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')"></div>
                     </div>
                     <button class="btn btn-outline-primary w-100" id="btnTest" type="button">
                         <i class="bi bi-plug me-1"></i> Test Source Connection
@@ -381,7 +379,7 @@ footer.page-foot { padding: 20px 0 24px; text-align: center; color: var(--muted)
                 <div class="row align-items-end g-3">
                     <div class="col-12 col-md-8">
                         <label class="form-label">Select Template Database *</label>
-                        <select id="templateDatabase" class="form-select" disabled>
+                        <select id="templateDatabase" class="form-select" disabled autocomplete="off">
                             <option value="">Connect to source server first</option>
                         </select>
                     </div>
@@ -402,7 +400,7 @@ footer.page-foot { padding: 20px 0 24px; text-align: center; color: var(--muted)
             <div class="card-body">
                 <div class="alert alert-info small py-2 mb-3"><i class="bi bi-info-circle me-1"></i>All tables, views, procedures, functions and triggers of the template database are always created. <b>Data is copied only for the tables you check.</b></div>
                 <div class="table-toolbar">
-                    <input id="tableSearch" class="form-control" placeholder="Search tables...">
+                    <input id="tableSearch" class="form-control" placeholder="Search tables..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
                     <div class="btns">
                         <button class="btn btn-sm btn-outline-primary" id="btnSelAll" type="button">Select All</button>
                         <button class="btn btn-sm btn-outline-secondary" id="btnClrAll" type="button">Clear Selection</button>
@@ -414,7 +412,7 @@ footer.page-foot { padding: 20px 0 24px; text-align: center; color: var(--muted)
             </div>
         </div>
 
-        <input type="hidden" name="copyMode" value="all">
+        <input type="hidden" name="copyMode" value="all" autocomplete="off">
     </section>
 
     <section id="section3">
@@ -445,6 +443,7 @@ footer.page-foot { padding: 20px 0 24px; text-align: center; color: var(--muted)
             <button class="btn btn-success" id="btnCreate" type="button"><i class="bi bi-check-circle me-1"></i> Create Company</button>
         </div>
     </section>
+    </form>
 
     <div class="modal fade" id="progressModal" data-bs-backdrop="static" tabindex="-1">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">

@@ -1,17 +1,37 @@
-// Global shortcut: Ctrl + A -> opens Create New Company page
-// (inside a text box Ctrl + A still selects the text as usual; click outside the box first)
 (function () {
-    function handler(e) {
-        if (!e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return;
-        if (e.code !== "KeyA" && (e.key || "").toLowerCase() !== "a") return;
+    const currentUrl = window.location.href.toLowerCase();
+    const baseUrl = currentUrl.includes('local')
+        ? 'https://localhost:7072'
+        : currentUrl.includes('test')
+            ? 'https://web.bizsol.in/esmstest'
+            : 'https://web.bizsol.in/esms';
+    const API_URL = baseUrl + "/CreateNewCompany/CreateNewCompany";
 
-        var el = document.activeElement;
-        var tag = el && el.tagName ? el.tagName.toLowerCase() : "";
-        if (tag === "input" || tag === "textarea" || (el && el.isContentEditable)) return;
+    function handler(e) {
+        // Ctrl + A shortcut
+        if (!e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return;
+
+        if (e.code !== "KeyA") return;
+
+        const el = document.activeElement;
+        const tag = el?.tagName?.toLowerCase() || "";
+
+        // Ignore shortcut inside input fields, textareas, and editable elements
+        if (
+            tag === "input" ||
+            tag === "textarea" ||
+            tag === "select" ||
+            el?.isContentEditable
+        ) {
+            return;
+        }
 
         e.preventDefault();
         e.stopPropagation();
-        window.location.href = "/CreateNewCompany/CreateNewCompany";
+
+        // Redirect to Create New Company page
+        window.location.href = API_URL;
     }
+
     window.addEventListener("keydown", handler, true);
 })();

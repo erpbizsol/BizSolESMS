@@ -74,8 +74,13 @@ $(document).ready(function () {
     });
     $("#txtClientType").on("change", function () {
         var value = $(this).val();
-        // every type except Multiple ('M') needs Client Name + Order No (mandatory)
-        if (isClientRequired(value)) {
+        $("#txtImportClientName option[data-excel-added='true']").remove();
+        // Multiple ('M') takes client & order from excel; Customised ('O') takes client from excel (locked)
+        if (value === 'O') {
+            SelectOptionByText('txtImportClientName', 'Select');
+            $("#txtImportClientName").prop("disabled", true);
+            $("#txtImportOrderNo").prop("disabled", false);
+        } else if (isClientRequired(value)) {
             $("#txtImportClientName").prop("disabled", false);
             $("#txtImportOrderNo").prop("disabled", false);
         } else {
@@ -1229,7 +1234,10 @@ function isClientRequired(clientType) {
     return clientType !== 'M';
 }
 function ClearDataImport() {
+    $("#txtImportClientName option[data-excel-added='true']").remove();
     SelectOptionByText('txtImportClientName','Select');
+    $("#txtImportClientName").prop("disabled", false);
+    $("#txtImportOrderNo").prop("disabled", false);
     $("#txtClientType").val("S");
     $("#txtExcelFile").val("");
     $("#txtImportOrderNo").val("");
@@ -1531,6 +1539,29 @@ function ImportTallyInvoice(event, file, fileExtension) {
             if (!result.isValid) {
                 fail("Invalid Tally invoice format: " + result.message);
                 return;
+            }
+            const excelCustomerName = (result.data[0] && result.data[0].customerName) ? result.data[0].customerName.trim() : '';
+            if (excelCustomerName) {
+                const $client = $("#txtImportClientName");
+                $client.find("option[data-excel-added='true']").remove();
+                let matchedVal = null;
+                $client.find("option").each(function () {
+                    if (String($(this).val()).trim().toLowerCase() === excelCustomerName.toLowerCase()) {
+                        matchedVal = $(this).val();
+                        return false;
+                    }
+                });
+                if (matchedVal !== null) {
+                    $client.val(matchedVal).trigger('change.select2');
+                } else {
+                    $client.append($('<option>', {
+                        value: excelCustomerName,
+                        text: excelCustomerName,
+                        'data-excel-added': 'true'
+                    }));
+                    $client.val(excelCustomerName).trigger('change.select2');
+                }
+                $client.prop("disabled", true);
             }
             JsonData = result.data;
             GetImportFile();
