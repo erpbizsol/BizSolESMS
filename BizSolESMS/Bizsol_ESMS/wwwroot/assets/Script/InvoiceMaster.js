@@ -41,6 +41,18 @@ var API_GET_GST_PRINT = '/api/OrderMaster/GetGstInvoiceForPrint';
 var API_GET_INVOICE_GENERATE = '/api/OrderMaster/GetInvoiceGenerateData';
 var API_PREFILL_INVOICE = '/api/OrderMaster/GetGstInvoicePrefill';
 var API_GET_PENDING_INVOICE = '/api/OrderMaster/GetPendingDataForInvoice';
+var API_UPDATE_INVOICE_CLIENT_ADDRESS = '/api/OrderMaster/UpdateInvoiceClientAddress';
+var API_GET_INVOICE_CLIENT_TAX_MODE = '/api/OrderMaster/GetInvoiceClientTaxMode';
+/** True when the client address state matches CompanyMaster state (via city). */
+var G_InvSameState = false;
+var G_InvClientState = '';
+var G_InvClientStateSaved = false;
+var G_InvSaveAfterAddress = false;
+var G_CompanyStateName = '';
+var G_InvCityRows = [];
+var G_InvStateNames = [];
+var G_InvTaxMastersReady = false;
+var G_InvClientAddress = null;
 
 var modalGenEl = null;
 var modalPrintEl = null;
@@ -712,8 +724,7 @@ function recalcRow($tr) {
     var discBase = mrp > 0 ? mrp : basicRate;
     var discAmtUnit = discBase * (discPct / 100);
     var taxableUnit = basicRate - discAmtUnit;
-    var gstRaw = ($tr.find('.inv-gst').val() || '').trim();
-    var gstPct = gstRaw === '' ? 0 : parseNum(gstRaw);
+    var gstPct = effectiveLineGstPct($tr);
     if (!isFinite(gstPct) || isNaN(gstPct) || gstPct < 0) gstPct = 0;
     var excludingGst = invoiceExcludingGstOn();
     var taxAmtUnit = excludingGst ? 0 : (taxableUnit * (gstPct / 100));
@@ -766,9 +777,83 @@ function applyPendingInvoiceDiscBulkSync() {
         G_InvDiscSyncFromZero = false;
     }
 }
+function gstRateInputValue(n) {
+    var x = Number(n);
+    if (!isFinite(x)) return '';
+    var rounded = Math.round(x * 100) / 100;
+    if (Math.abs(rounded - Math.round(rounded)) < 0.001) return String(Math.round(rounded));
+    return rounded.toFixed(2);
+}
+function gstSplitBoxHtml(inputClass, value) {
+    return '<td class="text-end align-middle inv-gst-cell inv-csgst-col">' +
+        '<div class="input-group inv-gst-wrap flex-nowrap">' +
+        '<span class="input-group-text user-select-none" style="height:28px">%</span>' +
+        '<input type="number" step="0.01" min="0" max="999.99" class="form-control form-control-sm text-end ' +
+        inputClass + ' inv-line-input" value="' + escInvoiceOptAttr(value) + '" />' +
+        '</div></td>';
+}
+function lineGstBase($tr) {
+    var stored = $tr.data('gstBase');
+    if (stored != null && stored !== '' && isFinite(parseNum(stored))) return parseNum(stored);
+    var split = parseNum($tr.find('.inv-cgst-pct').val()) + parseNum($tr.find('.inv-sgst-pct').val());
+    if (split > 0) return split;
+    return parseNum($tr.find('.inv-gst').val());
+}
+function effectiveLineGstPct($tr) {
+    if (G_InvSameState) {
+        return parseNum($tr.find('.inv-cgst-pct').val()) + parseNum($tr.find('.inv-sgst-pct').val());
+    }
+    var gst = parseNum($tr.find('.inv-gst').val());
+    return gst > 0 ? gst : lineGstBase($tr);
+}
+function syncLineTaxBoxes($tr) {
+    var base = lineGstBase($tr);
+    $tr.data('gstBase', base);
+    G_InvSplitSync = true;
+    if (G_InvSameState) {
+        var half = gstRateInputValue(base / 2);
+        $tr.find('.inv-gst').val('0').prop('readonly', true);
+        $tr.find('.inv-cgst-pct').val(half);
+        $tr.find('.inv-sgst-pct').val(half);
+    } else {
+        $tr.find('.inv-gst').val(base > 0 ? gstRateInputValue(base) : '').prop('readonly', false);
+        $tr.find('.inv-cgst-pct').val('');
+        $tr.find('.inv-sgst-pct').val('');
+    }
+    G_InvSplitSync = false;
+}
+function syncAllLinesToTaxMode() {
+    $('#tblInvoiceItemsBody tr').each(function () {
+        syncLineTaxBoxes($(this));
+    });
+    recalcInvoiceTotal();
+}
+var G_InvSplitSync = false;
 function bindInvoiceItemEvents() {
-    $('#tblInvoiceItemsBody').off('input change', '.inv-basic-rate, .inv-disc-pct, .inv-gst');
-    $('#tblInvoiceItemsBody').on('input', '.inv-basic-rate, .inv-gst', function () {
+    $('#tblInvoiceItemsBody').off('input change', '.inv-basic-rate, .inv-disc-pct, .inv-gst, .inv-cgst-pct, .inv-sgst-pct');
+    $('#tblInvoiceItemsBody').on('input', '.inv-basic-rate', function () {
+        recalcInvoiceTotal();
+    });
+    $('#tblInvoiceItemsBody').on('input', '.inv-gst', function () {
+        var $tr = $(this).closest('tr');
+        if (G_InvSplitSync) return;
+        if (G_InvSameState) {
+            syncLineTaxBoxes($tr);
+        } else {
+            $tr.data('gstBase', parseNum($(this).val()));
+        }
+        recalcInvoiceTotal();
+    });
+    $('#tblInvoiceItemsBody').on('input', '.inv-cgst-pct, .inv-sgst-pct', function () {
+        var $tr = $(this).closest('tr');
+        if (!G_InvSplitSync && G_InvSameState) {
+            var sum = parseNum($tr.find('.inv-cgst-pct').val()) + parseNum($tr.find('.inv-sgst-pct').val());
+            $tr.data('gstBase', sum);
+            G_InvSplitSync = true;
+            $tr.find('.inv-gst').val('0');
+            G_InvSplitSync = false;
+        }
+        $tr.data('gstUserEdited', true);
         recalcInvoiceTotal();
     });
     $('#tblInvoiceItemsBody').off('input change.invDiscBulk', '.inv-disc-pct');
@@ -785,9 +870,9 @@ function bindInvoiceItemEvents() {
             var $sel = $(this);
             var $tr = $sel.closest('tr');
             var newHsn = String($sel.val() || '').trim();
-            var $gstIn = $tr.find('.inv-gst');
             if (!newHsn) {
-                $gstIn.val('');
+                $tr.data('gstBase', 0);
+                syncLineTaxBoxes($tr);
                 $tr.data('gstUserEdited', false);
                 recalcInvoiceTotal();
                 return;
@@ -795,12 +880,13 @@ function bindInvoiceItemEvents() {
             var gst = lookupGstPct(newHsn);
             if (gst === null || isNaN(gst)) {
                 toastr.warning('No GST rate in HSN Master for ' + newHsn + '. Enter GST % manually.');
-                $gstIn.val('');
+                $tr.data('gstBase', 0);
                 $tr.data('gstUserEdited', true);
             } else {
-                $gstIn.val(String(gst));
+                $tr.data('gstBase', gst);
                 $tr.data('gstUserEdited', false);
             }
+            syncLineTaxBoxes($tr);
             recalcInvoiceTotal();
         });
     $('#tblInvoiceItemsBody').off('change', '.inv-gst').on('change', '.inv-gst', function () {
@@ -949,7 +1035,7 @@ async function invoiceMasterOpenGenerate(dispatchCode) {
                     String(it.itemName || '') +
                     '</span></td>';
                 body += '<td class="inv-cell-readonly text-end inv-qty text-nowrap">' + it.qty + '</td>';
-                body += '<td class="inv-cell-readonly text-end inv-mrp text-nowrap">' + formatMoney(it.mrp) + '</td>';
+                body += '<td class="inv-cell-readonly text-end inv-mrp inv-mrp-col text-nowrap">' + formatMoney(it.mrp) + '</td>';
                 body +=
                     '<td class="text-end align-middle"><input type="number" step="0.01" class="form-control form-control-sm text-end inv-basic-rate inv-line-input box_border" value="' +
                     formatMoney(it.basicRate) +
@@ -962,7 +1048,7 @@ async function invoiceMasterOpenGenerate(dispatchCode) {
                 body += '<td class="inv-cell-readonly text-end inv-disc-amt text-nowrap">0.00</td>';
                 body += '<td class="inv-hsn-cell align-middle">' + hsnOptionsHtml(it.hsn, it.gstPct) + '</td>';
                 body +=
-                    '<td class="text-end align-middle inv-gst-cell">' +
+                    '<td class="text-end align-middle inv-gst-cell inv-gst-col">' +
                     '<div class="input-group inv-gst-wrap flex-nowrap">' +
                     '<span class="input-group-text user-select-none" style="height:28px">%</span>' +
                     '<input type="number" step="0.01" min="0" max="999.99" class="form-control form-control-sm text-end inv-gst inv-line-input" value="' +
@@ -970,6 +1056,9 @@ async function invoiceMasterOpenGenerate(dispatchCode) {
                     '" />' +
                     '</div>' +
                     '</td>';
+                var splitShown = gstDisplayed === '' ? '' : gstRateInputValue(parseNum(gstDisplayed) / 2);
+                body += gstSplitBoxHtml('inv-cgst-pct', splitShown);
+                body += gstSplitBoxHtml('inv-sgst-pct', splitShown);
                 body += '<td class="inv-cell-readonly text-end inv-tax-amt text-nowrap">0.00</td>';
                 body +=
                     '<td class="inv-cell-readonly text-end inv-line-amt text-nowrap fw-semibold">' + '0.00' + '</td>';
@@ -983,6 +1072,7 @@ async function invoiceMasterOpenGenerate(dispatchCode) {
                 recalcRow($(this));
             });
             recalcInvoiceTotal();
+            beginInvoiceClientTax(invoiceHdr, rowModel);
 
             if (!useInvoiceGenerateShape) {
                 tryPrefillInvoiceFields(dispatchCode);
@@ -1020,6 +1110,12 @@ function validateBeforeSave() {
         toastr.error('Invoice number is required.');
         return false;
     }
+    if (!G_InvClientStateSaved || !String(G_InvClientState || '').trim()) {
+        G_InvSaveAfterAddress = true;
+        toastr.warning('This client has no saved state. Save City and State first. The invoice will save after that.');
+        openInvoiceClientAddress();
+        return false;
+    }
     var ok = true;
     $('#tblInvoiceItemsBody tr').each(function () {
         var $tr = $(this);
@@ -1050,16 +1146,16 @@ function collectInvoiceJsonLinesForSave() {
         recalcRow($tr);
         var hsnRaw = ($tr.find('.inv-hsn-select').val() || '').trim();
         lines.push({
-            ItemCode: String($tr.find('.inv-item-code').text() || '').trim(),
-            Qty: parseNum($tr.find('.inv-qty').text()),
-            MRP: parseNum($tr.find('.inv-mrp').text()),
-            ScanMRP: parseNum($tr.find('.inv-scan-mrp').text()),
-            DiscountPercent: parseNum($tr.find('.inv-disc-pct').val()),
-            DiscountAmount: parseNum($tr.find('.inv-disc-amt').text()),
-            GSTRate: parseNum($tr.find('.inv-gst').val()),
-            HSNCode: hsnRaw === '' ? 0 : hsnRaw,
-            TaxAmount: parseNum($tr.find('.inv-tax-amt').text()),
-            Amount: parseNum($tr.find('.inv-line-amt').text())
+            itemCode: String($tr.find('.inv-item-code').text() || '').trim(),
+            qty: parseNum($tr.find('.inv-qty').text()),
+            mRP: parseNum($tr.find('.inv-mrp').text()),
+            scanMRP: parseNum($tr.find('.inv-scan-mrp').text()),
+            discountPercent: parseNum($tr.find('.inv-disc-pct').val()),
+            discountAmount: parseNum($tr.find('.inv-disc-amt').text()),
+            gSTRate: effectiveLineGstPct($tr),
+            hSNCode: hsnRaw === '' ? 0 : hsnRaw,
+            taxAmount: parseNum($tr.find('.inv-tax-amt').text()),
+            amount: parseNum($tr.find('.inv-line-amt').text())
         });
     });
     return lines;
@@ -1079,7 +1175,7 @@ function buildClientSnapshotFromForm() {
             discPct: parseNum($tr.find('.inv-disc-pct').val()),
             discAmt: parseNum($tr.find('.inv-disc-amt').text()),
             hsn: $tr.find('.inv-hsn-select').val(),
-            gstPct: parseNum($tr.find('.inv-gst').val()),
+            gstPct: effectiveLineGstPct($tr),
             taxAmt: parseNum($tr.find('.inv-tax-amt').text()),
             amount: parseNum($tr.find('.inv-line-amt').text())
         });
@@ -1093,6 +1189,8 @@ function buildClientSnapshotFromForm() {
         invoiceNo: ($('#txtInvInvoiceNo').val() || '').trim(),
         terms: $('#txtInvTerms').val() || '',
         bank: $('#txtInvBank').val() || '',
+        taxMode: G_InvSameState ? 'CGST_SGST' : 'IGST',
+        placeOfSupply: G_InvClientState || '',
         lines: lines,
         total: parseNum($('#lblInvoiceTotal').text()),
         upiId: G_InvModalCtx ? String(G_InvModalCtx.upiId || '').trim() : ''
@@ -1110,13 +1208,13 @@ function saveGstInvoice() {
     /** Matches API body: code, jsonHeader, jsonLines → USP_InvoiceMasterSaveData P_Code, p_jsonHeader, p_jsonLines. */
     var invoiceNo = ($('#txtInvInvoiceNo').val() || '').trim();
     var jsonHeader = {
-        DispatchMaster_Code: parseInt(String(G_InvModalCtx.dispatchMasterCode), 10) || 0,
-        InvoiceNo: invoiceNo,
-        InvoiceDate: invUiDateToApiYmd($('#txtInvInvoiceDate').val()),
-        VehicleNo: $('#txtInvVehicleNo').val().trim(),
-        TermsAndConditions: $('#txtInvTerms').val() || '',
-        BankDetails: $('#txtInvBank').val() || '',
-        ExcludingGST: invoiceExcludingGstOn() ? 'Y' : 'N'
+        dispatchMaster_Code: parseInt(String(G_InvModalCtx.dispatchMasterCode), 10) || 0,
+        invoiceNo: invoiceNo,
+        invoiceDate: invUiDateToApiYmd($('#txtInvInvoiceDate').val()),
+        vehicleNo: $('#txtInvVehicleNo').val().trim(),
+        termsAndConditions: $('#txtInvTerms').val() || '',
+        bankDetails: $('#txtInvBank').val() || '',
+        excludingGST: invoiceExcludingGstOn() ? 'Y' : 'N'
     };
     if (G_InvModalCtx && G_InvModalCtx.dispatchMasterCode) {
         writeExcludingGstPref(G_InvModalCtx.dispatchMasterCode, invoiceExcludingGstOn());
@@ -1303,6 +1401,491 @@ function loadBankMasterForInvoice(done) {
     });
 }
 
+function normInvState(value) {
+    return String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+function invRows(response) {
+    if (Array.isArray(response)) return response;
+    if (response && Array.isArray(response.data)) return response.data;
+    if (response && Array.isArray(response.Data)) return response.Data;
+    return [];
+}
+function invCityField(row, keys) {
+    if (!row) return '';
+    var i;
+    for (i = 0; i < keys.length; i++) {
+        if (row[keys[i]] != null && String(row[keys[i]]).trim() !== '') return String(row[keys[i]]).trim();
+    }
+    var rowKeys = Object.keys(row);
+    for (i = 0; i < keys.length; i++) {
+        var hint = String(keys[i]).toLowerCase().replace(/[\s_]/g, '');
+        for (var k = 0; k < rowKeys.length; k++) {
+            if (String(rowKeys[k]).toLowerCase().replace(/[\s_]/g, '') !== hint) continue;
+            var value = row[rowKeys[k]];
+            if (value != null && String(value).trim() !== '') return String(value).trim();
+        }
+    }
+    return '';
+}
+function selectInvOption($el, value) {
+    var want = String(value || '').trim().toLowerCase();
+    if (!want) {
+        $el.val('');
+        return;
+    }
+    var found = '';
+    $el.find('option').each(function () {
+        if (found) return;
+        if (String($(this).val() || '').trim().toLowerCase() === want) found = $(this).val();
+    });
+    $el.val(found || '');
+}
+function findInvCityRow(cityName) {
+    var city = String(cityName || '').trim().toLowerCase();
+    if (!city) return null;
+    return (G_InvCityRows || []).find(function (row) {
+        return invCityField(row, ['City Name', 'CityName']).toLowerCase() === city;
+    }) || null;
+}
+function companyStateFromCityName(cityName) {
+    var row = findInvCityRow(cityName);
+    return row ? invCityField(row, ['State Name', 'StateName']) : '';
+}
+function companyStateFromCompany(company) {
+    if (!company) return '';
+    var byName = companyStateFromCityName(invCityField(company, ['City', 'City Name', 'CityName']));
+    if (byName) return byName;
+    var code = String(company.CityMaster_Code || company.CityCode || company.Code_City || '').trim();
+    if (!code || code === '0') return '';
+    var match = (G_InvCityRows || []).find(function (row) {
+        return String(row.Code || row.CityMaster_Code || '') === code;
+    });
+    return match ? invCityField(match, ['State Name', 'StateName']) : '';
+}
+function firstPositiveCode(obj) {
+    if (!obj) return 0;
+    var keys = ['AccountMaster_Code', 'accountMaster_Code', 'ClientMaster_Code', 'clientMaster_Code', 'Account_Code'];
+    for (var i = 0; i < keys.length; i++) {
+        if (obj[keys[i]] == null || String(obj[keys[i]]).trim() === '') continue;
+        var n = parseInt(obj[keys[i]], 10);
+        if (n > 0) return n;
+    }
+    return 0;
+}
+function accountCodeFromClientName(name) {
+    var n = String(name || '').trim().toLowerCase();
+    if (!n || n === '—' || n === '-') return 0;
+    var found = 0;
+    $('#ddlInvClientName option').each(function () {
+        if (found) return;
+        if (String($(this).text() || '').trim().toLowerCase() === n) {
+            found = parseInt($(this).val(), 10) || 0;
+        }
+    });
+    return found;
+}
+function resolveInvoiceAccountCode(hdr, rowModel) {
+    var code = firstPositiveCode(hdr)
+        || firstPositiveCode(rowModel && rowModel.rawApiRow)
+        || firstPositiveCode(rowModel);
+    if (code > 0) return code;
+    var name = (hdr && (hdr.ClientName || hdr.AccountName)) || (rowModel && rowModel.clientName) || $('#lblInvModalClient').text();
+    return accountCodeFromClientName(name);
+}
+function applyInvoiceTaxMode(sameState) {
+    G_InvSameState = !!sameState;
+    var $modal = $('#modalInvoiceGen');
+    $modal.toggleClass('inv-tax-intra', G_InvSameState);
+    $modal.toggleClass('inv-tax-inter', !G_InvSameState);
+    if (G_InvModalCtx && G_InvModalCtx.dispatchMasterCode) {
+        try {
+            sessionStorage.setItem(
+                'esmsInvTaxMode:' + String(G_InvModalCtx.dispatchMasterCode),
+                G_InvSameState ? 'CGST_SGST' : 'IGST'
+            );
+        } catch (e) { /* private mode */ }
+    }
+    if ($('#tblInvoiceItemsBody tr').length) syncAllLinesToTaxMode();
+}
+function refreshInvoiceTaxModeFromStates() {
+    var clientState = normInvState(G_InvClientState);
+    var companyState = normInvState(G_CompanyStateName);
+    applyInvoiceTaxMode(!!clientState && !!companyState && clientState === companyState);
+}
+function applyInvoiceTaxModeRow(row, fallbackState) {
+    if (!row) {
+        refreshInvoiceTaxModeFromStates();
+        return;
+    }
+    var clientState = String(row.ClientState || row.clientState || fallbackState || '').trim();
+    var companyState = String(row.CompanyState || row.companyState || '').trim();
+    if (clientState) G_InvClientState = clientState;
+    if (companyState) G_CompanyStateName = companyState;
+    var mode = String(row.TaxMode || row.taxMode || '').toUpperCase();
+    if (mode === 'CGST_SGST' || mode === 'IGST') {
+        applyInvoiceTaxMode(mode === 'CGST_SGST');
+        return;
+    }
+    refreshInvoiceTaxModeFromStates();
+}
+function loadInvoiceClientTaxMode(done) {
+    var code = G_InvModalCtx ? (parseInt(G_InvModalCtx.accountMasterCode, 10) || 0) : 0;
+    var dispatch = G_InvModalCtx ? (parseInt(G_InvModalCtx.dispatchMasterCode, 10) || 0) : 0;
+    if (!(code > 0) && !(dispatch > 0)) {
+        refreshInvoiceTaxModeFromStates();
+        if (typeof done === 'function') done();
+        return;
+    }
+    $.ajax({
+        url: appBaseURL + API_GET_INVOICE_CLIENT_TAX_MODE
+            + '?AccountMaster_Code=' + encodeURIComponent(code)
+            + '&DispatchMaster_Code=' + encodeURIComponent(dispatch),
+        type: 'GET',
+        dataType: 'json',
+        beforeSend: function (xhr) { xhr.setRequestHeader('Auth-Key', authKeyData); },
+        success: function (response) {
+            var row = Array.isArray(response) ? response[0] : response;
+            if (row && G_InvModalCtx) {
+                var ac = parseInt(row.AccountMaster_Code || row.accountMaster_Code, 10);
+                if (ac > 0) G_InvModalCtx.accountMasterCode = ac;
+            }
+            applyInvoiceTaxModeRow(row, G_InvClientState);
+        },
+        error: function () { refreshInvoiceTaxModeFromStates(); },
+        complete: function () { if (typeof done === 'function') done(); }
+    });
+}
+function invSelectOptions(names, placeholder, selected) {
+    var options = '<option value="">' + placeholder + '</option>';
+    var seen = {};
+    var list = (names || []).slice().sort(function (a, b) { return a.localeCompare(b); });
+    list.forEach(function (name) {
+        var key = String(name || '').trim();
+        if (!key || seen[key.toLowerCase()]) return;
+        seen[key.toLowerCase()] = true;
+        options += '<option value="' + escInvoiceOptAttr(key) + '">' + escInvoiceOptAttr(key) + '</option>';
+    });
+    var want = String(selected || '').trim();
+    if (want && !seen[want.toLowerCase()]) {
+        options += '<option value="' + escInvoiceOptAttr(want) + '">' + escInvoiceOptAttr(want) + '</option>';
+    }
+    return options;
+}
+function loadInvStateDropDown(done) {
+    $.ajax({
+        url: appBaseURL + '/api/Master/GetStateDropDown',
+        type: 'GET',
+        beforeSend: function (xhr) { xhr.setRequestHeader('Auth-Key', authKeyData); },
+        success: function (response) {
+            var names = [];
+            invRows(response).forEach(function (item) {
+                var name = String((item && (item.Name || item.name)) || '').trim();
+                if (name) names.push(name);
+            });
+            G_InvStateNames = names;
+        },
+        error: function () { G_InvStateNames = []; },
+        complete: function () { if (typeof done === 'function') done(); }
+    });
+}
+function fillInvStateList(selected) {
+    var names = (G_InvStateNames || []).slice();
+    if (!names.length) {
+        (G_InvCityRows || []).forEach(function (row) {
+            var name = invCityField(row, ['State Name', 'StateName', 'State']);
+            if (name) names.push(name);
+        });
+    }
+    $('#txtInvAddrState').html(invSelectOptions(names, 'Select State', selected));
+    selectInvOption($('#txtInvAddrState'), selected);
+}
+function fillInvCityListForState(stateName, selectedCity) {
+    var state = String(stateName || '').trim().toLowerCase();
+    var names = [];
+    if (state) {
+        (G_InvCityRows || []).forEach(function (row) {
+            var rowState = invCityField(row, ['State Name', 'StateName', 'State']).toLowerCase();
+            if (rowState !== state) return;
+            var name = invCityField(row, ['City Name', 'CityName']);
+            if (name) names.push(name);
+        });
+    }
+    $('#txtInvAddrCity').html(invSelectOptions(names, 'Select City', state ? selectedCity : ''));
+    selectInvOption($('#txtInvAddrCity'), state ? selectedCity : '');
+}
+function findInvCityRowForState(cityName, stateName) {
+    var city = String(cityName || '').trim().toLowerCase();
+    var state = String(stateName || '').trim().toLowerCase();
+    if (!city) return null;
+    return (G_InvCityRows || []).find(function (row) {
+        if (invCityField(row, ['City Name', 'CityName']).toLowerCase() !== city) return false;
+        if (state && invCityField(row, ['State Name', 'StateName', 'State']).toLowerCase() !== state) return false;
+        return true;
+    }) || null;
+}
+function onInvAddrStateChanged() {
+    var stateName = $('#txtInvAddrState').val();
+    function bindCities() {
+        fillInvCityListForState(stateName, '');
+        $('#txtInvAddrPin').val('');
+    }
+    if ((G_InvCityRows || []).length) {
+        bindCities();
+        return;
+    }
+    $.ajax({
+        url: appBaseURL + '/api/Master/ShowCityMaster',
+        type: 'GET',
+        beforeSend: function (xhr) { xhr.setRequestHeader('Auth-Key', authKeyData); },
+        success: function (response) { G_InvCityRows = invRows(response); },
+        complete: bindCities
+    });
+}
+function onInvAddrCityChanged() {
+    var city = ($('#txtInvAddrCity').val() || '').trim();
+    var state = ($('#txtInvAddrState').val() || '').trim();
+    if (!city) {
+        $('#txtInvAddrPin').val('');
+        return;
+    }
+    var row = findInvCityRowForState(city, state) || findInvCityRow(city);
+    if (!row) return;
+    $('#txtInvAddrPin').val(invCityField(row, ['Pin Code', 'PIN', 'PinCode', 'Pincode']));
+}
+function applyInvAddressEditMode() {
+    $('#modalInvClientAddress input, #modalInvClientAddress select')
+        .prop('readonly', false)
+        .prop('disabled', false)
+        .removeClass('bg-light')
+        .addClass('box_border');
+}
+function setInvoiceAddressFocusTrap(active) {
+    var modalEl = document.getElementById('modalInvoiceGen');
+    if (!modalEl || !window.bootstrap || !window.bootstrap.Modal) return;
+    try {
+        var inst = window.bootstrap.Modal.getInstance(modalEl);
+        if (!inst || !inst._focustrap) return;
+        if (active && typeof inst._focustrap.activate === 'function') inst._focustrap.activate();
+        if (!active && typeof inst._focustrap.deactivate === 'function') inst._focustrap.deactivate();
+    } catch (e) { /* invoice modal can stay open without the trap */ }
+}
+function ensureInvoiceTaxMasters(done) {
+    if (G_InvTaxMastersReady) {
+        if (typeof done === 'function') done();
+        return;
+    }
+    if (ensureInvoiceTaxMasters._waiters) {
+        ensureInvoiceTaxMasters._waiters.push(done);
+        return;
+    }
+    ensureInvoiceTaxMasters._waiters = [done];
+    var pending = 2;
+    var companyRow = null;
+    function finish() {
+        pending -= 1;
+        if (pending > 0) return;
+        G_CompanyStateName = companyStateFromCompany(companyRow);
+        G_InvTaxMastersReady = true;
+        var waiters = ensureInvoiceTaxMasters._waiters || [];
+        ensureInvoiceTaxMasters._waiters = null;
+        waiters.forEach(function (fn) { if (typeof fn === 'function') fn(); });
+    }
+    $.ajax({
+        url: appBaseURL + '/api/Master/ShowCityMaster',
+        type: 'GET',
+        beforeSend: function (xhr) { xhr.setRequestHeader('Auth-Key', authKeyData); },
+        success: function (response) { G_InvCityRows = invRows(response); },
+        error: function () { G_InvCityRows = []; },
+        complete: finish
+    });
+    $.ajax({
+        url: appBaseURL + '/api/Master/ShowCompanyMaster',
+        type: 'GET',
+        beforeSend: function (xhr) { xhr.setRequestHeader('Auth-Key', authKeyData); },
+        success: function (response) {
+            companyRow = Array.isArray(response) && response.length ? response[0] : null;
+        },
+        error: function () { companyRow = null; },
+        complete: finish
+    });
+}
+function pickClientAddressRow(addresses) {
+    if (!Array.isArray(addresses) || !addresses.length) return null;
+    return addresses[addresses.length - 1];
+}
+function fillInvAddressForm(address) {
+    var row = address || {};
+    $('#txtInvAddrLine1').val(row.AddressLine1 || row.addressLine1 || '');
+    $('#txtInvAddrLine2').val(row.AddressLine2 || row.addressLine2 || '');
+    var stateName = row.StateName || row.stateName || '';
+    var cityName = row.CityName || row.City || row.cityName || '';
+    if (!stateName && cityName) {
+        var cityRow = findInvCityRow(cityName);
+        if (cityRow) stateName = invCityField(cityRow, ['State Name', 'StateName', 'State']);
+    }
+    fillInvStateList(stateName);
+    fillInvCityListForState(stateName, cityName);
+    $('#txtInvAddrPin').val(row.PIN || row.PinCode || row.pin || '');
+    $('#txtInvAddrGstin').val(row.GSTIN || row.gstin || '');
+    $('#txtInvAddrMobile').val(row.MobileNo || row.mobileNo || '');
+    $('#txtInvAddrEmail').val(row.EmailID || row.EmailId || row.emailID || '');
+    applyInvAddressEditMode();
+    if (!$('#txtInvAddrPin').val() && cityName) onInvAddrCityChanged();
+}
+function beginInvoiceClientTax(hdr, rowModel) {
+    var code = resolveInvoiceAccountCode(hdr, rowModel);
+    if (G_InvModalCtx) G_InvModalCtx.accountMasterCode = code;
+    G_InvClientAddress = null;
+    G_InvClientState = '';
+    G_InvClientStateSaved = false;
+    ensureInvoiceTaxMasters(function () {
+        var pending = 1;
+        if (code > 0) pending += 1;
+        function finished() {
+            pending -= 1;
+            if (pending > 0) return;
+        }
+        loadInvoiceClientTaxMode(finished);
+        if (!(code > 0)) return;
+        $.ajax({
+            url: appBaseURL + '/api/Master/ShowAccountMasterByCode?Code=' + encodeURIComponent(code),
+            type: 'GET',
+            beforeSend: function (xhr) { xhr.setRequestHeader('Auth-Key', authKeyData); },
+            success: function (response) {
+                var addresses = response && (response.AccountAddress || response.accountAddress);
+                G_InvClientAddress = pickClientAddressRow(addresses);
+                var st = G_InvClientAddress && (G_InvClientAddress.StateName || G_InvClientAddress.stateName);
+                if (st && String(st).trim()) {
+                    G_InvClientState = String(st).trim();
+                    G_InvClientStateSaved = true;
+                } else {
+                    G_InvClientState = '';
+                    G_InvClientStateSaved = false;
+                }
+            },
+            complete: finished
+        });
+    });
+}
+function invAddrEmailOk(value) {
+    return /^([a-zA-Z0-9_.+-])+@(([a-zA-Z0-9-])+\.)+([a-zA-Z0-9]{2,4})+$/.test(value);
+}
+function closeInvoiceClientAddress() {
+    var el = document.getElementById('modalInvClientAddress');
+    if (el) el.hidden = true;
+    setInvoiceAddressFocusTrap(true);
+}
+function openInvoiceClientAddress() {
+    var code = G_InvModalCtx && parseInt(G_InvModalCtx.accountMasterCode, 10);
+    if (!(code > 0)) {
+        toastr.error('Client code not found for this invoice.');
+        return;
+    }
+    ensureInvoiceTaxMasters(function () {
+        loadInvStateDropDown(function () {
+            var el = document.getElementById('modalInvClientAddress');
+            if (!el) return;
+            if (el.parentElement !== document.body) document.body.appendChild(el);
+            el.hidden = false;
+            setInvoiceAddressFocusTrap(false);
+            applyInvAddressEditMode();
+            fillInvAddressForm(G_InvClientAddress);
+            var line = document.getElementById('txtInvAddrLine1');
+            if (line) line.focus();
+        });
+    });
+}
+function updateInvoiceClientAddress() {
+    var code = G_InvModalCtx && parseInt(G_InvModalCtx.accountMasterCode, 10);
+    if (!(code > 0)) {
+        toastr.error('Client code not found for this invoice.');
+        return;
+    }
+    var line1 = ($('#txtInvAddrLine1').val() || '').trim();
+    var city = ($('#txtInvAddrCity').val() || '').trim();
+    var state = ($('#txtInvAddrState').val() || '').trim();
+    var pin = ($('#txtInvAddrPin').val() || '').trim();
+    var gstin = ($('#txtInvAddrGstin').val() || '').trim().toUpperCase();
+    var mobile = ($('#txtInvAddrMobile').val() || '').trim();
+    var email = ($('#txtInvAddrEmail').val() || '').trim();
+    if (!line1) {
+        toastr.error('Please enter Address Line 1.');
+        $('#txtInvAddrLine1').focus();
+        return;
+    }
+    if (!state) {
+        toastr.error('State is required.');
+        $('#txtInvAddrState').focus();
+        return;
+    }
+    if (mobile && !/^[6-9][0-9]{9}$/.test(mobile)) {
+        toastr.error('Please enter a valid Mobile No.');
+        $('#txtInvAddrMobile').focus();
+        return;
+    }
+    if (email && !invAddrEmailOk(email)) {
+        toastr.error('Please enter a valid Email Id.');
+        $('#txtInvAddrEmail').focus();
+        return;
+    }
+    $('#txtInvAddrGstin').val(gstin);
+    var payload = {
+        accountMaster_Code: code,
+        jsonAddress: {
+            addressLine1: line1,
+            addressLine2: ($('#txtInvAddrLine2').val() || '').trim(),
+            cityName: city,
+            stateName: state,
+            pin: pin,
+            gstin: gstin,
+            mobileNo: mobile,
+            emailID: email,
+            isDefault: 'N'
+        }
+    };
+    var uid = UserMaster_Code != null ? parseInt(String(UserMaster_Code), 10) : 0;
+    if (typeof blockUI === 'function') blockUI();
+    $.ajax({
+        url: appBaseURL + API_UPDATE_INVOICE_CLIENT_ADDRESS + '?UserMaster_Code=' + encodeURIComponent(uid),
+        type: 'POST',
+        contentType: 'application/json',
+        dataType: 'json',
+        data: JSON.stringify(payload),
+        beforeSend: function (xhr) { xhr.setRequestHeader('Auth-Key', authKeyData); },
+        success: function (response) {
+            var row = Array.isArray(response) ? response[0] : response;
+            if (row && (row.Status === 'Y' || row.status === 'Y')) {
+                G_InvClientState = String(row.ClientState || row.clientState || state).trim();
+                G_InvClientStateSaved = !!G_InvClientState;
+                applyInvoiceTaxModeRow(row, state);
+                G_InvClientAddress = {
+                    AddressLine1: line1,
+                    AddressLine2: payload.jsonAddress.addressLine2,
+                    CityName: city,
+                    StateName: G_InvClientState,
+                    PIN: pin,
+                    GSTIN: gstin,
+                    MobileNo: mobile,
+                    EmailID: email,
+                    IsDefault: 'N'
+                };
+                toastr.success(row.Msg || row.msg || 'Address updated.');
+                var continueInvoiceSave = G_InvSaveAfterAddress && G_InvClientStateSaved;
+                G_InvSaveAfterAddress = false;
+                closeInvoiceClientAddress();
+                if (continueInvoiceSave) saveGstInvoice();
+            } else {
+                toastr.error((row && (row.Msg || row.msg)) ? (row.Msg || row.msg) : 'Address update failed.');
+            }
+        },
+        error: function () {
+            toastr.error('Address update failed. Run USP_UpdateInvoiceClientAddress on the API database.');
+        },
+        complete: function () {
+            if (typeof unblockUI === 'function') unblockUI();
+        }
+    });
+}
 $(document).ready(function () {
     $('#ERPHeading').text('Invoice (GST)');
     GetModuleMasterCodeForInvoice();
@@ -1343,6 +1926,15 @@ $(document).ready(function () {
     });
 
     $('#btnInvSave').on('click', saveGstInvoice);
+    $('#btnInvClientAddress').on('click', openInvoiceClientAddress);
+    $('#btnInvAddrUpdate').on('click', updateInvoiceClientAddress);
+    $('#btnInvAddrClose, #btnInvAddrCancel').on('click', function () {
+        G_InvSaveAfterAddress = false;
+        closeInvoiceClientAddress();
+    });
+    $('#txtInvAddrState').on('change', onInvAddrStateChanged);
+    $('#txtInvAddrCity').on('change', onInvAddrCityChanged);
+    ensureInvoiceTaxMasters();
 
     $('#chkExcludingGst').on('change', function () {
         if (G_InvModalCtx && G_InvModalCtx.dispatchMasterCode) {

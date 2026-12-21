@@ -373,6 +373,8 @@ function normalizeInvoiceGenerateShapeForPrint(res) {
         }
         var hsn = String(L.HSNCode || L.HSN || '').trim();
         var gstPct = parseNum(L.GST != null ? L.GST : L.GSTRate);
+        var splitPct = parseNum(L.CGST) + parseNum(L.SGST);
+        if (!(gstPct > 0) && splitPct > 0) gstPct = splitPct;
         if (!(gstPct > 0)) {
             gstPct = 18;
         }
@@ -491,6 +493,13 @@ function normalizeServerPrintPayload(res) {
 }
 function buildPrintHtml(snap, upiQrDataUrl) {
     if (!snap) return '';
+    if (!snap.taxMode) {
+        try {
+            var storedTaxMode = sessionStorage.getItem('esmsInvTaxMode:' + String(printOrderDispatchCode || ''));
+            if (storedTaxMode) snap.taxMode = storedTaxMode;
+        } catch (e) { /* private mode */ }
+    }
+    var igstMode = String(snap.taxMode || '') === 'IGST';
     var flags = getInvoicePrintFlags();
     var showHsn = flags.hsn;
     var showDisc = flags.discount;
@@ -564,7 +573,7 @@ function buildPrintHtml(snap, upiQrDataUrl) {
         if (showDisc) rows += '<td class="tr">' + formatMoney(ln.discPct) + '</td>';
         if (showHsn)  rows += '<td class="tc">' + (ln.hsn || '') + '</td>';
         if (showTax) {
-            rows += '<td class="tr">' + formatMoney(ln.gstPct) + '</td>';
+            rows += '<td class="tr">' + formatMoney(igstMode ? ln.gstPct : 0) + '</td>';
             rows += '<td class="tr">' + formatMoney(taxAmt) + '</td>';
         }
         rows += '<td class="tr fw">' + formatMoney(ln.amount) + '</td>';
@@ -617,8 +626,12 @@ function buildPrintHtml(snap, upiQrDataUrl) {
     summaryRows += buildSummaryRowHtml('Total Discount', invSummary.totalDiscount, false);
     summaryRows += buildSummaryRowHtml('Taxable Amount', invSummary.taxableAmount, false);
     if (showTax) {
-        summaryRows += buildSummaryRowHtml('CGST', totCgst, false);
-        summaryRows += buildSummaryRowHtml('SGST', totSgst, false);
+        if (igstMode) {
+            summaryRows += buildSummaryRowHtml('GST', totTax, false);
+        } else {
+            summaryRows += buildSummaryRowHtml('CGST', totCgst, false);
+            summaryRows += buildSummaryRowHtml('SGST', totSgst, false);
+        }
     }
     if (showRoundOff) {
         summaryRows += buildSummaryRowHtml('Round Off', roundCalc.roundOff, false);
