@@ -214,6 +214,7 @@ namespace Bizsol_ESMS.Controllers
         public IActionResult PSRReportQR(int Code, string UserName, string AuthKey, string? CompanyCode = null)
         {
             JObject data = JObject.Parse(AuthKey);
+
             string connectionString = data["DefultMysqlTemp"]?.ToString();
 
             DataSet ds = new DataSet();
@@ -242,7 +243,7 @@ namespace Bizsol_ESMS.Controllers
                 ? ds.Tables[0].Rows[0]["IsPSRQRShow"]?.ToString() ?? "N"
                 : "N";
 
-            string reportPath = qrCompanyName=="Y"
+            string reportPath = qrCompanyName == "Y"
                 ? Path.Combine(Directory.GetCurrentDirectory(), "Reports", "PSRReportTata.rdlc")
                 : Path.Combine(Directory.GetCurrentDirectory(), "Reports", "PSRReport.rdlc");
 
@@ -256,13 +257,14 @@ namespace Bizsol_ESMS.Controllers
                 report.DataSources.Add(new ReportDataSource("PsrTabledata", ds.Tables[1]));
                 report.SetParameters(new[]
                 {
-                    new ReportParameter("PrintedBy", UserName),
-                    new ReportParameter("PrintedOn", DateTime.Now.ToString("dd-MM-yyyy HH:mm:ss"))
+                    new ReportParameter("PrintedBy", UserName ?? ""),
+                    BuildPrintedOnParameter(report)
                 });
             }
             byte[] pdf = report.Render("PDF");
             return File(pdf, "application/pdf", "PSRReport.pdf");
         }
+
 
         private static string GetShowPriceVariationFlag(string? connectionString, DataSet ds)
         {
@@ -301,9 +303,19 @@ namespace Bizsol_ESMS.Controllers
             report.SetParameters(new[]
             {
                 new ReportParameter("PrintedBy", userName ?? ""),
-                new ReportParameter("PrintedOn", DateTime.Now.ToString("dd-MM-yyyy HH:mm:ss")),
+                BuildPrintedOnParameter(report),
                 new ReportParameter("ShowPriceVariation", showPriceVariation)
             });
+        }
+
+        private static ReportParameter BuildPrintedOnParameter(LocalReport report)
+        {
+            DateTime now = DateTime.Now;
+            ReportParameterInfo? info = report.GetParameters()["PrintedOn"];
+            string value = info?.DataType == ParameterDataType.DateTime
+                ? now.ToString("yyyy-MM-ddTHH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)
+                : now.ToString("dd-MM-yyyy HH:mm:ss");
+            return new ReportParameter("PrintedOn", value);
         }
 
         private static void ApplyPsrUpiQrPayload(DataSet ds, int code)

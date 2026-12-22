@@ -2627,3 +2627,46 @@ body.esms-webiz .swal-icon--error {
     color: #fff;
     outline: none;
 }
+
+/* Account App Integration: Pending yellow, Failure red */
+#layout-wrapper.esms-webiz.esms-profenna .page-content .webiz-aai-page #aai-table-erp tbody tr.aai-status-pending td {
+    background: #fff4cc !important;
+    color: #6b4e00 !important;
+    box-shadow: none !important;
+}
+#layout-wrapper.esms-webiz.esms-profenna .page-content .webiz-aai-page #aai-table-sql tbody tr.aai-sql-failure td {
+    background: #fde8e8 !important;
+    color: #9b1c1c !important;
+    box-shadow: none !important;
+}
+#layout-wrapper.esms-webiz.esms-profenna .page-content .webiz-aai-page #aai-table-erp tbody tr.aai-status-transfer td,
+#layout-wrapper.esms-webiz.esms-profenna .page-content .webiz-aai-page #aai-table-sql tbody tr.aai-sql-success td {
+    background: #e5f8ef !important;
+    color: #145c38 !important;
+    box-shadow: none !important;
+}
+#layout-wrapper.esms-webiz.esms-profenna .page-content .webiz-aai-page #aai-table-erp tbody tr.aai-status-pending td:first-child {
+    box-shadow: inset 3px 0 0 #e0a100 !important;
+}
+#layout-wrapper.esms-webiz.esms-profenna .page-content .webiz-aai-page #aai-table-sql tbody tr.aai-sql-failure td:first-child {
+    box-shadow: inset 3px 0 0 #dc2626 !important;
+}
+#layout-wrapper.esms-webiz.esms-profenna .page-content .webiz-aai-page #aai-table-erp tbody tr.aai-status-transfer td:first-child,
+#layout-wrapper.esms-webiz.esms-profenna .page-content .webiz-aai-page #aai-table-sql tbody tr.aai-sql-success td:first-child {
+    box-shadow: inset 3px 0 0 #1b9e75 !important;
+}
+#layout-wrapper.esms-webiz.esms-profenna .page-content .webiz-aai-page #btnAaiReset.btn-height {
+    color: #fff !important;
+    background: #dc2626 !important;
+    border: 1px solid #b91c1c !important;
+}
+#layout-wrapper.esms-webiz.esms-profenna .page-content .webiz-aai-page #btnAaiReset.btn-height:hover {
+    color: #fff !important;
+    background: #b91c1c !important;
+    border-color: #991b1b !important;
+}
+#layout-wrapper.esms-webiz.esms-profenna .page-content .webiz-aai-page .table-wrapper.fixed-height-table {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: calc(100vh - 340px);
+}

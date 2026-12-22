@@ -7,83 +7,577 @@
 <link href="~/assets/css/loader.css" rel="stylesheet" />
 <script src="https://cdn.jsdelivr.net/npm/bootstrap-datepicker/dist/js/bootstrap-datepicker.min.js"></script>
 <style>
-    /* Status Transfer: Pending = light red; else light green */
-    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #table tbody tr.aai-status-transfer td {
-        background: #d4edda !important;
-        color: #155724 !important;
+    .webiz-aai-page {
+        --aai-ink: #1c2430;
+        --aai-muted: #667085;
+        --aai-line: #e4eaf2;
+        --aai-yellow: #fff4cc;
+        --aai-yellow-ink: #6b4e00;
+        --aai-red: #fde8e8;
+        --aai-red-ink: #9b1c1c;
+        --aai-green: #e7f8f0;
+        --aai-green-ink: #145c38;
+        color: var(--aai-ink);
+        padding-bottom: 16px;
+    }
+
+    .webiz-aai-page .aai-hero {
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin: 8px 0 14px;
+        padding: 18px 20px;
+        border-radius: 18px;
+        color: #fff;
+        background:
+            radial-gradient(circle at 88% 18%, rgba(62, 207, 163, 0.38), transparent 28%),
+            linear-gradient(135deg, #243044 0%, #1d4d45 62%, #1b9e75 130%);
+        box-shadow: 0 14px 30px rgba(28, 45, 48, 0.16);
+    }
+    .webiz-aai-page .aai-hero-main {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-width: 0;
+    }
+    .webiz-aai-page .aai-hero-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 14px;
+        display: grid;
+        place-items: center;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        font-size: 18px;
+        flex: none;
+    }
+    .webiz-aai-page .aai-hero h2 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -0.3px;
+        color: #fff;
+    }
+    .webiz-aai-page .aai-hero p {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: rgba(255, 255, 255, 0.78);
+    }
+    .webiz-aai-page .aai-steps {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .webiz-aai-page .aai-step {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 6px 10px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        font-size: 12px;
+        font-weight: 600;
+        color: #fff;
+    }
+    .webiz-aai-page .aai-step b {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: #3ecfa3;
+        color: #14382c;
+        font-size: 11px;
+    }
+
+    .webiz-aai-page .aai-panel {
+        background: #fff;
+        border: 1px solid var(--aai-line);
+        border-radius: 16px;
+        box-shadow: 0 10px 24px rgba(28, 36, 48, 0.04);
+    }
+    .webiz-aai-page .aai-filter-card { padding: 16px 18px 14px; margin-bottom: 14px; }
+    .webiz-aai-page .aai-filter-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 12px;
+    }
+    .webiz-aai-page .aai-filter-head strong {
+        font-size: 14px;
+        font-weight: 700;
+    }
+    .webiz-aai-page .aai-legend { display: flex; flex-wrap: wrap; gap: 6px; }
+    .webiz-aai-page .aai-legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 9px;
+        border-radius: 999px;
+        background: #f8fafc;
+        border: 1px solid var(--aai-line);
+        font-size: 11.5px;
+        font-weight: 700;
+    }
+    .webiz-aai-page .aai-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .webiz-aai-page .aai-dot-yellow { background: #e0a100; }
+    .webiz-aai-page .aai-dot-red { background: #dc2626; }
+    .webiz-aai-page .aai-dot-green { background: #1b9e75; }
+
+    .webiz-aai-page .aai-filter-card .form-label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: 700;
+        color: #475467;
+        margin-bottom: 5px;
+    }
+    .webiz-aai-page .aai-filter-card .form-label i { color: #1b9e75; font-size: 11px; }
+    .webiz-aai-page .aai-filter-card .form-control,
+    .webiz-aai-page .aai-filter-card .form-select {
+        height: 40px;
+        min-height: 40px;
+        margin-bottom: 0 !important;
+        border-radius: 10px;
+        border: 1px solid #d5deea !important;
+        font-size: 13px;
+        background: #f8fafc;
+        box-shadow: none;
+    }
+    .webiz-aai-page .aai-filter-card .form-control:focus,
+    .webiz-aai-page .aai-filter-card .form-select:focus {
+        background: #fff;
+        border-color: #1b9e75 !important;
+        box-shadow: 0 0 0 3px rgba(27, 158, 117, 0.12);
+    }
+    .webiz-aai-page .aai-filter-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 40px;
+    }
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #btnAaiShow,
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #btnAaiReset,
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #btnAaiSync {
+        height: 40px;
+        min-height: 40px;
+        border-radius: 10px;
+        font-weight: 700;
+        font-size: 13px;
+        padding: 0 16px;
+    }
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #btnAaiShow {
+        box-shadow: 0 8px 16px rgba(27, 158, 117, 0.18);
+    }
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #btnAaiReset.btn-height {
+        color: #fff !important;
+        background: #dc2626 !important;
+        border: 1px solid #b91c1c !important;
+    }
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #btnAaiReset.btn-height:hover {
+        background: #b91c1c !important;
+        border-color: #991b1b !important;
+        color: #fff !important;
+    }
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #btnAaiSync {
+        background: #157a5c !important;
+        border-color: #157a5c !important;
+        color: #fff !important;
+        box-shadow: 0 8px 16px rgba(21, 122, 92, 0.18);
+    }
+
+    .webiz-aai-page .aai-stats {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 14px;
+    }
+    .webiz-aai-page .aai-stat {
+        background: #fff;
+        border: 1px solid var(--aai-line);
+        border-radius: 14px;
+        padding: 12px 14px;
+        box-shadow: 0 8px 18px rgba(28, 36, 48, 0.03);
+    }
+    .webiz-aai-page .aai-stat span {
+        display: block;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--aai-muted);
+    }
+    .webiz-aai-page .aai-stat b {
+        display: block;
+        margin-top: 4px;
+        font-size: 22px;
+        line-height: 1;
+        font-weight: 700;
+        color: var(--aai-ink);
+    }
+    .webiz-aai-page .aai-stat-warn { background: #fffbeb; border-color: #f3e0a2; }
+    .webiz-aai-page .aai-stat-warn b { color: #8a6200; }
+    .webiz-aai-page .aai-stat-fail { background: #fff5f5; border-color: #f3c7c7; }
+    .webiz-aai-page .aai-stat-fail b { color: #b42318; }
+    .webiz-aai-page .aai-stat-ok { background: #f3fbf7; border-color: #c9eadb; }
+    .webiz-aai-page .aai-stat-ok b { color: #157a5c; }
+    .webiz-aai-page .aai-stat-sel { background: #f5f8ff; border-color: #d5e2fb; }
+    .webiz-aai-page .aai-stat-sel b { color: #1d4f91; }
+
+    .webiz-aai-page .aai-empty {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        padding: 34px 18px 28px;
+    }
+    .webiz-aai-page .aai-empty-icon {
+        width: 58px;
+        height: 58px;
+        border-radius: 18px;
+        display: grid;
+        place-items: center;
+        background: linear-gradient(180deg, #e9faf4, #f7fffb);
+        color: #1b9e75;
+        font-size: 22px;
+        margin-bottom: 12px;
+        border: 1px solid #d5f0e4;
+    }
+    .webiz-aai-page .aai-empty strong { font-size: 16px; color: var(--aai-ink); }
+    .webiz-aai-page .aai-empty > span { margin-top: 4px; font-size: 13px; color: var(--aai-muted); }
+    .webiz-aai-page .aai-empty-steps {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 180px));
+        gap: 10px;
+        margin-top: 18px;
+        width: 100%;
+        max-width: 620px;
+    }
+    .webiz-aai-page .aai-empty-step {
+        background: #f8fafc;
+        border: 1px solid var(--aai-line);
+        border-radius: 12px;
+        padding: 12px 10px;
+    }
+    .webiz-aai-page .aai-empty-step b {
+        display: inline-grid;
+        place-items: center;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: #1b9e75;
+        color: #fff;
+        font-size: 11px;
+        margin-bottom: 6px;
+    }
+    .webiz-aai-page .aai-empty-step span {
+        display: block;
+        font-size: 12px;
+        font-weight: 700;
+        color: #344054;
+    }
+
+    .webiz-aai-page .aai-grid-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--aai-line);
+        background: linear-gradient(180deg, #fbfcfe, #fff);
+    }
+    .webiz-aai-page #aaiTemplateTitle { display: block; font-size: 16px; font-weight: 700; }
+    .webiz-aai-page .aai-grid-sub { display: block; margin-top: 2px; font-size: 12px; color: var(--aai-muted); }
+    .webiz-aai-page .aai-toolbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .webiz-aai-page .aai-chip {
+        display: inline-flex;
+        align-items: center;
+        min-height: 30px;
+        padding: 0 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        border: 1px solid transparent;
+    }
+    .webiz-aai-page .aai-chip-yellow { background: var(--aai-yellow); color: var(--aai-yellow-ink); border-color: #f0d56a; }
+    .webiz-aai-page .aai-chip-red { background: var(--aai-red); color: var(--aai-red-ink); border-color: #f5c2c2; }
+    .webiz-aai-page .aai-chip-green { background: var(--aai-green); color: var(--aai-green-ink); border-color: #b7e6d0; }
+    .webiz-aai-page .aai-chip-blue { background: #eef4ff; color: #1e4b8f; border-color: #d3e2fb; }
+    #aaiSelectedInfo { font-size: 12px; font-weight: 700; }
+
+    .webiz-aai-page .aai-tab-nav {
+        gap: 6px;
+        padding: 10px 14px !important;
+        margin: 0;
+        border-bottom: 1px solid var(--aai-line) !important;
+        background: #fff;
+    }
+    .webiz-aai-page .aai-tab-nav .nav-link {
+        font-weight: 700;
+        font-size: 13px;
+        color: #5b6475;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        padding: 7px 12px;
+        background: #f6f8fb;
+    }
+    .webiz-aai-page .aai-tab-nav .nav-link:hover { color: #1f2937; background: #eef3f8; }
+    .webiz-aai-page .aai-tab-nav .nav-link.active {
+        color: #0f5132;
+        background: #e8f8f1;
+        border-color: #b7e6d0;
+    }
+    .webiz-aai-page .aai-tab-count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 20px;
+        height: 18px;
+        margin-left: 6px;
+        padding: 0 6px;
+        border-radius: 999px;
+        background: #fff;
+        color: #334155;
+        font-size: 11px;
+        font-weight: 700;
+    }
+
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #aai-table-erp tbody tr.aai-status-transfer td,
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #aai-table-sql tbody tr.aai-sql-success td {
+        background: var(--aai-green) !important;
+        color: var(--aai-green-ink) !important;
         box-shadow: none !important;
     }
-    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #table tbody tr.aai-status-pending td {
-        background: #f8d7da !important;
-        color: #721c24 !important;
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #aai-table-erp tbody tr.aai-status-pending td {
+        background: var(--aai-yellow) !important;
+        color: var(--aai-yellow-ink) !important;
         box-shadow: none !important;
     }
-    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #table tbody tr.aai-row-selected td {
-        background: #e7f1ff !important;
-        color: #084298 !important;
-        box-shadow: inset 0 -2px 0 #0d6efd !important;
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #aai-table-sql tbody tr.aai-sql-failure td {
+        background: var(--aai-red) !important;
+        color: var(--aai-red-ink) !important;
+        box-shadow: none !important;
     }
-    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #table tbody tr.aai-row-selected.aai-status-transfer td,
-    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #table tbody tr.aai-row-selected.aai-status-pending td {
-        background: #e7f1ff !important;
-        color: #084298 !important;
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #aai-table-erp tbody tr.aai-status-pending td:first-child {
+        box-shadow: inset 3px 0 0 #d4a017 !important;
     }
-    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #table tbody td:first-child {
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #aai-table-sql tbody tr.aai-sql-failure td:first-child {
+        box-shadow: inset 3px 0 0 #dc2626 !important;
+    }
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #aai-table-erp tbody tr.aai-status-transfer td:first-child,
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #aai-table-sql tbody tr.aai-sql-success td:first-child {
+        box-shadow: inset 3px 0 0 #1b9e75 !important;
+    }
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #aai-table-erp tbody tr.aai-row-selected td {
+        box-shadow: inset 0 -2px 0 #1b9e75 !important;
+    }
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #aai-table-erp tbody tr.aai-row-selected td:first-child {
+        box-shadow: inset 3px 0 0 #0f766e, inset 0 -2px 0 #1b9e75 !important;
+    }
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #aai-table-erp tbody tr.aai-status-pending:hover td { background: #ffe9a3 !important; }
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #aai-table-sql tbody tr.aai-sql-failure:hover td { background: #f9d0d0 !important; }
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #aai-table-erp tbody tr.aai-status-transfer:hover td,
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #aai-table-sql tbody tr.aai-sql-success:hover td { background: #d8f3e6 !important; }
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #aai-table-erp tbody td:first-child,
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #aai-table-erp thead th:first-child {
         text-align: center;
         white-space: nowrap;
+        width: 42px;
     }
-    #aaiSelectedInfo { font-size: 13px; font-weight: 600; }
+
+    .webiz-aai-page .aai-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 68px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 800;
+        line-height: 1.4;
+        border: 1px solid transparent;
+    }
+    .webiz-aai-page .aai-badge-warn { background: #fff8df !important; color: #7a5600 !important; border-color: #efd27a; }
+    .webiz-aai-page .aai-badge-fail { background: #fff5f5 !important; color: #b91c1c !important; border-color: #f0b4b4; }
+    .webiz-aai-page .aai-badge-ok { background: #f4fff9 !important; color: #0f6b45 !important; border-color: #9ed9bf; }
+    .webiz-aai-page .aai-badge-neutral { background: #f3f4f6 !important; color: #4b5563 !important; border-color: #e5e7eb; }
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page .aai-detail-cell {
+        max-width: 280px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #aai-table-erp tbody tr.aai-status-pending td.aai-na { color: #8a7040 !important; }
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #aai-table-sql tbody tr.aai-sql-failure td.aai-na { color: #a15a5a !important; }
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #aai-table-sql tbody tr.aai-sql-success td.aai-na,
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page #aai-table-erp tbody tr.aai-status-transfer td.aai-na { color: #4d7a64 !important; }
+
+    #layout-wrapper.esms-profenna .webiz-aai-page #aaiDataTabContent.tab-content,
+    .webiz-aai-page #aaiDataTabContent.tab-content {
+        display: block !important;
+        padding: 0;
+        border: 0;
+        background: transparent;
+    }
+    .webiz-aai-page .tab-content > .tab-pane { display: none; }
+    .webiz-aai-page .tab-content > .tab-pane.active,
+    .webiz-aai-page .tab-content > .tab-pane.show.active { display: block !important; }
+    #layout-wrapper.esms-webiz.esms-profenna .webiz-aai-page .table-wrapper.fixed-height-table {
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: calc(100vh - 420px);
+        width: 100%;
+        border: 0;
+        overflow: auto;
+    }
+    .webiz-aai-page .table-wrapper.fixed-height-table table { width: 100%; }
+    .webiz-aai-page .paginator {
+        display: flex !important;
+        align-items: center;
+        flex-wrap: wrap;
+        min-height: 44px;
+        background: #fbfcfe;
+        border-top: 1px solid var(--aai-line);
+    }
+    .webiz-aai-page .chkAaiRow,
+    .webiz-aai-page #chkAaiSelectAllErp {
+        width: 15px;
+        height: 15px;
+        accent-color: #1b9e75;
+        cursor: pointer;
+    }
+
+    @@media (max-width: 991px) {
+        .webiz-aai-page .aai-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .webiz-aai-page .aai-empty-steps { grid-template-columns: 1fr; }
+        .webiz-aai-page .aai-filter-actions { padding-top: 2px; }
+    }
 </style>
 
-<div class="container webiz-aai-page">
-    <div class="mt-2 mt-md-3">
-        <div class="card border-0 shadow-sm mb-3 p-1">
-            <div class="card-body pb-2">
-                <div class="row g-3 align-items-start" id="aaiFilterBar">
-                    <div class="col-sm-6 col-lg-3">
-                        <label for="txtAaiFromDate" class="form-label form-label-sm mb-1 fw-semibold">From Date</label>
-                        <input type="text" id="txtAaiFromDate" class="form-control form-control-sm box_border" autocomplete="off" placeholder="DD-MM-YYYY">
-                    </div>
-                    <div class="col-sm-6 col-lg-3">
-                        <label for="txtAaiToDate" class="form-label form-label-sm mb-1 fw-semibold">To Date</label>
-                        <input type="text" id="txtAaiToDate" class="form-control form-control-sm box_border" autocomplete="off" placeholder="DD-MM-YYYY">
-                    </div>
-                    <div class="col-sm-6 col-lg-3">
-                        <label for="ddlAaiTemplate" class="form-label form-label-sm mb-1 fw-semibold">Template <span class="text-danger">*</span></label>
-                        <select id="ddlAaiTemplate" class="form-control form-control-sm box_border">
-                            <option value="">Select Template</option>
-                        </select>
-                    </div>
-                    <div class="col-12 col-lg-auto d-flex flex-column">
-                        <label class="form-label form-label-sm mb-1 fw-semibold invisible text-nowrap" aria-hidden="true">Filter</label>
-                        <div class="d-flex flex-wrap gap-2">
-                            <button type="button" class="btn btn-primary btn-height px-3" id="btnAaiShow">Show</button>
-                            <button type="button" class="btn btn-secondary btn-height px-3" id="btnAaiReset">Reset</button>
-                        </div>
-                    </div>
+<div class="container-fluid webiz-aai-page">
+    <section class="aai-panel aai-filter-card mt-2 mt-md-3">
+        <div class="aai-filter-head">
+            <strong>Filters</strong>
+            <div class="aai-legend">
+                <span class="aai-legend-item"><span class="aai-dot aai-dot-yellow"></span> Pending</span>
+                <span class="aai-legend-item"><span class="aai-dot aai-dot-red"></span> Failure</span>
+                <span class="aai-legend-item"><span class="aai-dot aai-dot-green"></span> Transfer / Success</span>
+            </div>
+        </div>
+        <div class="row g-3 align-items-end" id="aaiFilterBar">
+            <div class="col-sm-6 col-xl-3">
+                <label for="txtAaiFromDate" class="form-label"><i class="fa-solid fa-calendar-days"></i> From Date</label>
+                <input type="text" id="txtAaiFromDate" class="form-control form-control-sm box_border" autocomplete="off" placeholder="DD-MM-YYYY">
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <label for="txtAaiToDate" class="form-label"><i class="fa-solid fa-calendar-days"></i> To Date</label>
+                <input type="text" id="txtAaiToDate" class="form-control form-control-sm box_border" autocomplete="off" placeholder="DD-MM-YYYY">
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <label for="ddlAaiTemplate" class="form-label"><i class="fa-solid fa-layer-group"></i> Template <span class="text-danger">*</span></label>
+                <select id="ddlAaiTemplate" class="form-control form-control-sm box_border">
+                    <option value="">Select Template</option>
+                </select>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <label class="form-label aai-filter-action-label" aria-hidden="true">&nbsp;</label>
+                <div class="aai-filter-actions">
+                    <button type="button" class="btn btn-primary btn-height px-3" id="btnAaiShow">
+                        <i class="fa-solid fa-magnifying-glass me-1"></i> Show
+                    </button>
+                    <button type="button" class="btn btn-height px-3" id="btnAaiReset">Reset</button>
                 </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="aai-stats" id="aaiStats" style="display:none;">
+        <div class="aai-stat">
+            <span>Records</span>
+            <b id="aaiStatTotal">0</b>
+        </div>
+        <div class="aai-stat aai-stat-warn" id="aaiStatWarnCard">
+            <span id="aaiStatWarnLabel">Pending</span>
+            <b id="aaiStatWarn">0</b>
+        </div>
+        <div class="aai-stat aai-stat-ok">
+            <span id="aaiStatOkLabel">Transferred</span>
+            <b id="aaiStatOk">0</b>
+        </div>
+        <div class="aai-stat aai-stat-sel">
+            <span>Selected</span>
+            <b id="aaiStatSelected">0</b>
+        </div>
+    </div>
+
+    <section class="aai-panel aai-empty" id="aaiEmptyState">
+        <div class="aai-empty-icon"><i class="fa-solid fa-table-list"></i></div>
+        <strong>No records loaded yet</strong>
+        <span>Select a template and click Show to load ERP and Application data.</span>
+        <div class="aai-empty-steps">
+            <div class="aai-empty-step"><b>1</b><span>Select dates and template</span></div>
+            <div class="aai-empty-step"><b>2</b><span>Click Show to load rows</span></div>
+            <div class="aai-empty-step"><b>3</b><span>Select and send to Application</span></div>
+        </div>
+    </section>
+
+    <section class="aai-panel" id="aaiGridCard" style="display:none;">
+        <div class="aai-grid-head">
+            <div>
+                <span id="aaiTemplateTitle"></span>
+                <span class="aai-grid-sub" id="aaiGridSub">Yellow rows need attention. Hover a row to see the reason.</span>
+            </div>
+            <div class="aai-toolbar-right">
+                <span class="aai-chip aai-chip-yellow" id="aaiWarnChip">Attention : 0</span>
+                <span class="aai-chip aai-chip-green" id="aaiOkChip">Done : 0</span>
+                <span id="aaiSelectedInfo" class="aai-chip aai-chip-blue d-none" data-aai-erp-only>Selected : 0 / 0</span>
+                <button type="button" class="btn btn-success btn-sm px-3" id="btnAaiSync" data-aai-erp-only>
+                    <i class="fa-solid fa-cloud-arrow-up me-1"></i> Send to Application
+                </button>
             </div>
         </div>
 
-        <div class="card border-0 shadow-sm" id="aaiGridCard" style="display:none;">
-            <div class="card-body p-0">
-                <div class="d-flex flex-wrap justify-content-between align-items-center px-3 py-2 border-bottom">
-                    <span id="aaiTemplateTitle" class="fw-semibold"></span>
-                    <span id="aaiSelectedInfo" class="text-primary">Selected : 0 / 0</span>
-                    <button type="button" class="btn btn-success btn-sm px-3" id="btnAaiSync">
-                        <i class="fa-solid fa-cloud-arrow-up me-1"></i> Send to Application
-                    </button>
-                </div>
+        <ul class="nav nav-tabs aai-tab-nav" id="aaiDataTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="aaiTabErpBtn" data-bs-toggle="tab" data-bs-target="#aaiTabErpPane" type="button" role="tab" aria-controls="aaiTabErpPane" aria-selected="true">
+                    <i class="fa-solid fa-database me-1"></i> ERP Data
+                    <span class="aai-tab-count" id="aaiErpTabCount">0</span>
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="aaiTabSqlBtn" data-bs-toggle="tab" data-bs-target="#aaiTabSqlPane" type="button" role="tab" aria-controls="aaiTabSqlPane" aria-selected="false">
+                    <i class="fa-solid fa-server me-1"></i> Application
+                    <span class="aai-tab-count" id="aaiSqlTabCount">0</span>
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content active" id="aaiDataTabContent">
+            <div class="tab-pane fade show active" id="aaiTabErpPane" role="tabpanel" aria-labelledby="aaiTabErpBtn" tabindex="0">
                 <div class="table-wrapper fixed-height-table">
-                    <table id="table" class="table mb-0">
-                        <thead id="table-header"></thead>
-                        <tbody id="table-body"></tbody>
+                    <table id="aai-table-erp" class="table mb-0">
+                        <thead id="aai-header-erp"></thead>
+                        <tbody id="aai-body-erp"></tbody>
                     </table>
                 </div>
-                <div class="paginator px-3 py-2 border-top border-light" id="paginator-table"></div>
+                <div class="paginator px-3 py-2" id="paginator-aai-table-erp"></div>
+            </div>
+            <div class="tab-pane fade" id="aaiTabSqlPane" role="tabpanel" aria-labelledby="aaiTabSqlBtn" tabindex="0">
+                <div class="table-wrapper fixed-height-table">
+                    <table id="aai-table-sql" class="table mb-0">
+                        <thead id="aai-header-sql"></thead>
+                        <tbody id="aai-body-sql"></tbody>
+                    </table>
+                </div>
+                <div class="paginator px-3 py-2" id="paginator-aai-table-sql"></div>
             </div>
         </div>
-    </div>
+    </section>
 
     <div id="overlay" class="overlay"></div>
     <div id="toast" class="toast-container"></div>
@@ -91,4 +585,4 @@
 
 <script src="~/assets/js/blockui.js"></script>
 <script src="~/assets/js/Filter.js"></script>
-<script src="~/assets/js/AccountAppIntegration.js"></script>
+<script src="~/assets/js/AccountAppIntegration.js?v=20251219j"></script>
