@@ -210,188 +210,61 @@ namespace Bizsol_ESMS.Controllers
             return File(pdf, "application/pdf", "OrderReport.pdf");
         }
 
-        //[HttpGet]
-        //public IActionResult PSRReportQR(int Code, string UserName, string AuthKey, string? CompanyCode = null)
-        //{
-        //    JObject data = JObject.Parse(AuthKey);
-
-        //    string connectionString = data["DefultMysqlTemp"]?.ToString();
-
-        //    DataSet ds = new DataSet();
-
-        //    using (MySqlConnection conn = new MySqlConnection(connectionString))
-        //    {
-        //        conn.Open();
-
-        //        using (MySqlCommand cmd = new MySqlCommand("USP_DispatchReport", conn))
-        //        {
-        //            cmd.CommandType = CommandType.StoredProcedure;
-        //            cmd.Parameters.AddWithValue("p_Code", Code);
-
-        //            using (MySqlDataAdapter adapter = new MySqlDataAdapter(cmd))
-        //            {
-        //                adapter.Fill(ds);
-        //            }
-        //        }
-        //    }
-
-        //    string showPriceVariation = GetShowPriceVariationFlag(connectionString, ds);
-        //    string? companyCode = CompanyCode ?? data["CompanyCode"]?.ToString();
-        //    ApplyPsrReportQrPayload(ds, Code, companyCode);
-
-        //    string qrCompanyName = ds.Tables[0].Rows.Count > 0
-        //        ? ds.Tables[0].Rows[0]["IsPSRQRShow"]?.ToString() ?? "N"
-        //        : "N";
-
-        //    string reportPath = qrCompanyName=="Y"
-        //        ? Path.Combine(Directory.GetCurrentDirectory(), "Reports", "PSRReportTata.rdlc")
-        //        : Path.Combine(Directory.GetCurrentDirectory(), "Reports", "PSRReport.rdlc");
-
-        //    LocalReport report = new LocalReport();
-        //    report.ReportPath = reportPath;
-        //    if (qrCompanyName == "Y")
-        //        BindPsrTataReport(report, ds, UserName, Code, showPriceVariation);
-        //    else
-        //    {
-        //        report.DataSources.Add(new ReportDataSource("PsrDetailData", ds.Tables[0]));
-        //        report.DataSources.Add(new ReportDataSource("PsrTabledata", ds.Tables[1]));
-        //        report.SetParameters(new[]
-        //        {
-        //            new ReportParameter("PrintedBy", UserName),
-        //            new ReportParameter("PrintedOn", DateTime.Now.ToString("dd-MM-yyyy HH:mm:ss"))
-        //        });
-        //    }
-        //    byte[] pdf = report.Render("PDF");
-        //    return File(pdf, "application/pdf", "PSRReport.pdf");
-        //}
-
         [HttpGet]
-        public IActionResult PSRReportQR(
-            int Code,
-            string UserName,
-            string AuthKey,
-            string? CompanyCode = null)
+        public IActionResult PSRReportQR(int Code, string UserName, string AuthKey, string? CompanyCode = null)
         {
-            string currentStep = "Start";
+            JObject data = JObject.Parse(AuthKey);
 
-            try
+            string connectionString = data["DefultMysqlTemp"]?.ToString();
+
+            DataSet ds = new DataSet();
+
+            using (MySqlConnection conn = new MySqlConnection(connectionString))
             {
-                currentStep = "AuthKey Parsing";
+                conn.Open();
 
-                if (string.IsNullOrWhiteSpace(AuthKey))
-                    throw new Exception("AuthKey is empty.");
-
-                JObject data = JObject.Parse(AuthKey);
-
-                string connectionString =
-                    data["DefultMysqlTemp"]?.ToString();
-
-                if (string.IsNullOrWhiteSpace(connectionString))
-                    throw new Exception("MySQL connection string missing.");
-
-                currentStep = "MySQL Connection";
-
-                DataSet ds = new DataSet();
-
-                using (MySqlConnection conn =
-                       new MySqlConnection(connectionString))
+                using (MySqlCommand cmd = new MySqlCommand("USP_DispatchReport", conn))
                 {
-                    conn.Open();
+                    cmd.CommandType = CommandType.StoredProcedure;
+                    cmd.Parameters.AddWithValue("p_Code", Code);
 
-                    currentStep = "Stored Procedure";
-
-                    using (MySqlCommand cmd =
-                           new MySqlCommand("USP_DispatchReport", conn))
+                    using (MySqlDataAdapter adapter = new MySqlDataAdapter(cmd))
                     {
-                        cmd.CommandType = CommandType.StoredProcedure;
-                        cmd.Parameters.AddWithValue("p_Code", Code);
-
-                        using (MySqlDataAdapter adapter =
-                               new MySqlDataAdapter(cmd))
-                        {
-                            adapter.Fill(ds);
-                        }
+                        adapter.Fill(ds);
                     }
                 }
-
-                currentStep = "DataTable Validation";
-
-                if (ds.Tables.Count < 2)
-                    throw new Exception(
-                        $"Expected 2 tables but received {ds.Tables.Count}");
-
-                currentStep = "GetShowPriceVariationFlag";
-
-                string showPriceVariation =
-                    GetShowPriceVariationFlag(connectionString, ds);
-
-                string? companyCode = CompanyCode ??
-                    data["CompanyCode"]?.ToString();
-
-                currentStep = "ApplyPsrReportQrPayload";
-
-                ApplyPsrReportQrPayload(ds, Code, companyCode);
-
-                string qrCompanyName =
-                    ds.Tables[0].Rows.Count > 0
-                    ? ds.Tables[0].Rows[0]["IsPSRQRShow"]?.ToString() ?? "N"
-                    : "N";
-
-                currentStep = "RDLC File";
-
-                string reportPath = qrCompanyName == "Y"
-                    ? Path.Combine(Directory.GetCurrentDirectory(),
-                        "Reports", "PSRReportTata.rdlc")
-                    : Path.Combine(Directory.GetCurrentDirectory(),
-                        "Reports", "PSRReport.rdlc");
-
-                if (!System.IO.File.Exists(reportPath))
-                    throw new Exception("RDLC file not found: " + reportPath);
-
-                currentStep = "Report Binding";
-
-                LocalReport report = new LocalReport();
-                report.ReportPath = reportPath;
-
-                if (qrCompanyName == "Y")
-                {
-                    BindPsrTataReport(
-                        report, ds, UserName, Code, showPriceVariation);
-                }
-                else
-                {
-                    report.DataSources.Add(
-                        new ReportDataSource("PsrDetailData", ds.Tables[0]));
-
-                    report.DataSources.Add(
-                        new ReportDataSource("PsrTabledata", ds.Tables[1]));
-
-                    report.SetParameters(new[]
-                    {
-                new ReportParameter("PrintedBy", UserName),
-                new ReportParameter(
-                    "PrintedOn",
-                    DateTime.Now.ToString("dd-MM-yyyy HH:mm:ss"))
-            });
-                }
-
-                currentStep = "PDF Render";
-
-                byte[] pdf = report.Render("PDF");
-                return File(pdf, "application/pdf", "PSRReport.pdf");
             }
-            catch (Exception ex)
+
+            string showPriceVariation = GetShowPriceVariationFlag(connectionString, ds);
+            string? companyCode = CompanyCode ?? data["CompanyCode"]?.ToString();
+            ApplyPsrReportQrPayload(ds, Code, companyCode);
+
+            string qrCompanyName = ds.Tables[0].Rows.Count > 0
+                ? ds.Tables[0].Rows[0]["IsPSRQRShow"]?.ToString() ?? "N"
+                : "N";
+
+            string reportPath = qrCompanyName == "Y"
+                ? Path.Combine(Directory.GetCurrentDirectory(), "Reports", "PSRReportTata.rdlc")
+                : Path.Combine(Directory.GetCurrentDirectory(), "Reports", "PSRReport.rdlc");
+
+            LocalReport report = new LocalReport();
+            report.ReportPath = reportPath;
+            if (qrCompanyName == "Y")
+                BindPsrTataReport(report, ds, UserName, Code, showPriceVariation);
+            else
             {
-                // Temporary debugging only. Do not expose credentials.
-                System.IO.File.AppendAllText(
-                    Path.Combine(Directory.GetCurrentDirectory(),
-                        "PSRReportError.txt"),
-                    $"{DateTime.Now}: Step: {currentStep}\n{ex}\n\n");
-
-                return StatusCode(500,
-                    $"Error at step: {currentStep}. Check server log.");
+                report.DataSources.Add(new ReportDataSource("PsrDetailData", ds.Tables[0]));
+                report.DataSources.Add(new ReportDataSource("PsrTabledata", ds.Tables[1]));
+                report.SetParameters(new[]
+                {
+                    new ReportParameter("PrintedBy", UserName ?? ""),
+                    BuildPrintedOnParameter(report)
+                });
             }
+            byte[] pdf = report.Render("PDF");
+            return File(pdf, "application/pdf", "PSRReport.pdf");
         }
+
 
         private static string GetShowPriceVariationFlag(string? connectionString, DataSet ds)
         {
@@ -430,9 +303,19 @@ namespace Bizsol_ESMS.Controllers
             report.SetParameters(new[]
             {
                 new ReportParameter("PrintedBy", userName ?? ""),
-                new ReportParameter("PrintedOn", DateTime.Now.ToString("dd-MM-yyyy HH:mm:ss")),
+                BuildPrintedOnParameter(report),
                 new ReportParameter("ShowPriceVariation", showPriceVariation)
             });
+        }
+
+        private static ReportParameter BuildPrintedOnParameter(LocalReport report)
+        {
+            DateTime now = DateTime.Now;
+            ReportParameterInfo? info = report.GetParameters()["PrintedOn"];
+            string value = info?.DataType == ParameterDataType.DateTime
+                ? now.ToString("yyyy-MM-ddTHH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)
+                : now.ToString("dd-MM-yyyy HH:mm:ss");
+            return new ReportParameter("PrintedOn", value);
         }
 
         private static void ApplyPsrUpiQrPayload(DataSet ds, int code)
