@@ -58,6 +58,16 @@
         white-space: nowrap;
     }
 
+    #tblPriceListDetail.price-list-excel-grid td.pl-excel-cell {
+        padding: 0.4rem 0.5rem;
+        white-space: nowrap;
+        vertical-align: middle;
+    }
+
+    #tblPriceListDetail.price-list-excel-grid tfoot {
+        display: none;
+    }
+
     #tblPriceListDetail th:nth-child(2),
     #tblPriceListDetail td:nth-child(2) {
         min-width: 7.5rem;
@@ -177,9 +187,16 @@
                                 <label for="txtEffectiveDate" class="col-form-label-sm fw-bold">Effective Date</label><span class="text-danger">*</span>
                                 <input type="text" id="txtEffectiveDate" class="box_border form-control form-control-sm" autocomplete="off" placeholder="Effective Date..">
                             </div>
+                            <div class="col-12 col-md-4 col-lg-3 mb-2 mb-md-0" id="divPriceListImportType" style="display:none;">
+                                <label for="ddlPriceListImportType" class="col-form-label-sm fw-bold">Import Type</label><span class="text-danger">*</span>
+                                <select id="ddlPriceListImportType" class="box_border form-control form-control-sm">
+                                    <option value="PDF">PDF</option>
+                                    <option value="Excel">Excel</option>
+                                </select>
+                            </div>
                             <div class="col-12 col-md-4 col-lg-3 mb-2 mb-md-0" id="divPriceListImportFile" style="display:none;">
-                                <label for="filePriceListPdfImport" class="col-form-label-sm fw-bold">Import File</label><span class="text-danger">*</span>
-                                <input type="file" id="filePriceListPdfImport" class="box_border form-control form-control-sm" accept=".pdf,application/pdf" />
+                                <label for="filePriceListImport" class="col-form-label-sm fw-bold">Import File</label><span class="text-danger">*</span>
+                                <input type="file" id="filePriceListImport" class="box_border form-control form-control-sm" accept=".pdf,application/pdf" />
                             </div>
                         </div>
                     </div>
@@ -228,6 +245,7 @@
         </div>
     </div>
 </div>
+<script src="~/assets/js/xlsx.full.min.js"></script>
 <script src="~/assets/js/filter.js"></script>
 <script src="~/assets/js/CheckOptionPermission.js"></script>
 <script src="~/assets/Script/PriceListMaster.js"></script>

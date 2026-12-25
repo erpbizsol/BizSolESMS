@@ -20,6 +20,26 @@ let G_CompanyName = getFixParamValue('CompanyName')
 let G_IsPickingEnable = getFixParamValue('IsPickingEnable') === 'Y';
 let G_IsPSRMailOnOrderPacked = getFixParamValue('IsPSRMailOnOrderPacked') === 'Y';
 let G_IsManualMRPInOrderPacking = getFixParamValue('IsManualMRPInOrderPacking').toUpperCase() === 'Y';
+let G_IsShowOrderRateInDispatch = getFixParamValue('IsShowOrderRateInDispatch').toUpperCase() === 'Y';
+function appendDispatchOrderRateVisibility(hiddenColumns, isViewMode) {
+    var cols = hiddenColumns ? hiddenColumns.slice() : [];
+    var showOrderRate = G_Tab === 3
+        && (G_IsShowOrderRateInDispatch || getFixParamValue('IsShowOrderRateInDispatch').toUpperCase() === 'Y');
+    if (!showOrderRate && cols.indexOf('Order Rate') === -1) {
+        cols.push('Order Rate');
+    } else if (showOrderRate) {
+        cols = cols.filter(function (c) { return c !== 'Order Rate'; });
+    }
+    return cols;
+}
+function normalizeDispatchOrderRateField(row) {
+    if (!row) return row;
+    if (row['Order Rate'] == null || row['Order Rate'] === '') {
+        if (row.OrderRate != null && row.OrderRate !== '') row['Order Rate'] = row.OrderRate;
+        else if (row.Rate != null && row.Rate !== '' && row['MRP'] == null) row['Order Rate'] = row.Rate;
+    }
+    return row;
+}
 function dispatchMrpInputHtml(item) {
     var mrpVal = item["MRP"] == "NULL" ? "" : item["MRP"];
     var disabledAttr = G_IsManualMRPInOrderPacking ? "" : " disabled";
@@ -160,7 +180,11 @@ $(document).ready(function () {
     });
     $("#ShowAll").click(function () {
         All = 1;
-        StartDispatchTransit($("#hfCode").val(), G_DispatchMaster_Code, "AllDDETAILS");
+        if (G_Tab == 3) {
+            reloadDispatchCompleteDetailGrid();
+        } else {
+            StartDispatchTransit($("#hfCode").val(), G_DispatchMaster_Code, "AllDDETAILS");
+        }
     });
     //$('#txtScanProduct').on('focus', function (e) {
     //    if ($("#txtIsManual").is(':checked')) {
@@ -282,7 +306,7 @@ $(document).ready(function () {
                 , Action: wrapDispatchAction(`<button class="btn btn-primary icon-height mb-1"  title="Edit" onclick="StartDispatchCompleteTransit('${item.D_Code}','CDETAILS')"><i class="fa-solid fa-pencil"></i></button>
                         <button class="btn btn-danger icon-height mb-1" title="Delete" onclick="DeleteItem('${item.D_Code}','${item[`Order No`]}',this)"><i class="fa-regular fa-circle-xmark"></i></button>
                         <button class="btn btn-primary icon-height mb-1"  title="View" onclick="ViewDespatchTransit('${item.D_Code}','CDETAILS')"><i class="fa-solid fa fa-eye"></i></button>
-                        <button class="btn btn-primary icon-height mb-1"  title="Download" onclick="Report('${item.D_Code}')"><i class="fa-solid fa fa-download"></i></button>
+                        <button class="btn btn-primary icon-height mb-1"  title="Download" onclick="Report('${item.D_Code}','${item.Code}')"><i class="fa-solid fa fa-download"></i></button>
                         ${G_IsPSRMailOnOrderPacked ? `<button class="btn btn-success icon-height mb-1"  title="Send Mail" onclick="CheckMailSendBeforeSend('${item.D_Code}','Send')"><i class="fa-solid fa-envelope"></i></button>` : ''}
                         <button class="btn btn-info icon-height mb-1"  title="Update Box No" onclick="ShowUpdateBoxNo('${item.D_Code}','BOXDETAILS')"><i class="fa-solid fa fa-box"></i></button>
                     `)
@@ -406,7 +430,15 @@ function reloadDispatchDetailGrid() {
     } else if (G_Tab == 2 || G_Tab == 4) {
         StartDispatchTransit(code, G_DispatchMaster_Code, All == 1 ? "AllDDETAILS" : "DDETAILS");
     } else if (G_Tab == 3) {
-        StartDispatchCompleteTransit(G_DispatchMaster_Code, "CDETAILS");
+        reloadDispatchCompleteDetailGrid(true);
+    }
+}
+function reloadDispatchCompleteDetailGrid(skipPermissionCheck) {
+    var skip = skipPermissionCheck === true;
+    if (All == 1) {
+        StartDispatchCompleteTransit($("#hfCode").val(), "AllDDETAILS", skip, G_DispatchMaster_Code);
+    } else {
+        StartDispatchCompleteTransit(G_DispatchMaster_Code, "CDETAILS", skip);
     }
 }
 function GetOrderPackingList(Mode) {
@@ -887,6 +919,7 @@ async function StartDispatchPanding(Code, Mode, skipPermissionCheck) {
                     } else {
                         hiddenColumns = ["Code", "Manual Qty", "ROWSTATUS"];
                     }
+                    hiddenColumns = appendDispatchOrderRateVisibility(hiddenColumns, false);
                     const ColumnAlignment = {
                         "Ord Qty": "right;width:30px;",
                         "Order Quantity": "right;width:30px;",
@@ -896,6 +929,7 @@ async function StartDispatchPanding(Code, Mode, skipPermissionCheck) {
                         "Packing Qty": "right;width:70px;",
 						"Manual Qty": "right;width:70px;",
 						"MRP": "right;min-width:120px;width:120px;",
+                        "Order Rate": "right;min-width:100px;width:100px;",
                     };
                     const renameMap = {
                         "Item Name": G_ItemConfig[0].ItemNameHeader ? G_ItemConfig[0].ItemNameHeader : 'Item Name',
@@ -911,6 +945,7 @@ async function StartDispatchPanding(Code, Mode, skipPermissionCheck) {
                                 renamedItem[key] = item[key];
                             }
                         }
+                        normalizeDispatchOrderRateField(renamedItem);
 						renamedItem["MRP"] = dispatchMrpInputHtml(item);
                         renamedItem["Scan Qty"] = `
                         <input type="text" id="txtScanQty_${item.Code}" value="${item["Scan Qty"]}" readonly onclick="ManualUpdateQtyAndMRP('${item["Item Code"]}', ${item["Bal Qty"]}, ${item["MRP"] == "NULL" ? 0 : item["MRP"]})" class="box_border form-control form-control-sm text-right BizSolFormControl" autocomplete="off" placeholder="Scan Qty..">`;
@@ -1042,7 +1077,7 @@ function SaveEditManualQty(Code, ScanQty, ManualQty, DispatchQty) {
                         StartDispatchTransit($("#hfCode").val(), G_DispatchMaster_Code, "AllDDETAILS");
                     }
                 } else if (G_Tab == 3) {
-                    StartDispatchCompleteTransit(G_DispatchMaster_Code, "CDETAILS");
+                    reloadDispatchCompleteDetailGrid();
                 }
                 G_IDFORTRCOLOR = 'GET';
             } else {
@@ -1054,7 +1089,7 @@ function SaveEditManualQty(Code, ScanQty, ManualQty, DispatchQty) {
                         StartDispatchTransit($("#hfCode").val(), G_DispatchMaster_Code, "AllDDETAILS");
                     }
                 } else if (G_Tab == 3) {
-                    StartDispatchCompleteTransit(G_DispatchMaster_Code, "CDETAILS");
+                    reloadDispatchCompleteDetailGrid();
                 }
                 G_IDFORTRCOLOR = 'GET';
             }
@@ -1160,7 +1195,7 @@ function SaveScanQty() {
                         StartDispatchTransit($("#hfCode").val(), G_DispatchMaster_Code, "AllDDETAILS");
                     }
                 } else if (G_Tab == 3) {
-                    StartDispatchCompleteTransit(G_DispatchMaster_Code, "CDETAILS");
+                    reloadDispatchCompleteDetailGrid();
                 }
                 G_IDFORTRCOLOR = 'GET';
                 $("#txtScanProduct").val("");
@@ -1261,6 +1296,7 @@ async function StartDispatchTransit(Code, DispatchMaster_Code, Mode, skipPermiss
                     } else {
                         hiddenColumns = ["Code", "Manual Qty", "ROWSTATUS"];
                     }
+                    hiddenColumns = appendDispatchOrderRateVisibility(hiddenColumns, false);
                     const ColumnAlignment = {
                         "Ord Qty": "right;width:30px;",
                         "Order Quantity": "right;width:30px;",
@@ -1270,6 +1306,7 @@ async function StartDispatchTransit(Code, DispatchMaster_Code, Mode, skipPermiss
                         "Packing Qty": "right;width:70px;",
 						"Manual Qty": "right;width:70px;",
 						"MRP": "right;min-width:120px;width:120px;",
+                        "Order Rate": "right;min-width:100px;width:100px;",
                     };
                     const renameMap = {
                         "Item Name": G_ItemConfig[0].ItemNameHeader ? G_ItemConfig[0].ItemNameHeader : 'Item Name',
@@ -1285,6 +1322,7 @@ async function StartDispatchTransit(Code, DispatchMaster_Code, Mode, skipPermiss
                                 renamedItem[key] = item[key];
                             }
                         }
+                        normalizeDispatchOrderRateField(renamedItem);
 						renamedItem["MRP"] = dispatchMrpInputHtml(item);
                         renamedItem["Scan Qty"] = `
                         <input type="text" id="txtScanQty_${item.Code}" value="${item["Scan Qty"]}" onclick="ManualUpdateQtyAndMRP('${item["Item Code"]}', ${item["Bal Qty"]}, ${item["MRP"] == "NULL" ? 0 : item["MRP"]})" readonly class="box_border form-control form-control-sm text-right BizSolFormControl" autocomplete="off" placeholder="Scan Qty..">`,
@@ -1467,7 +1505,7 @@ function GetCompletedDespatchOrderList(Mode) {
                     , Action: wrapDispatchAction(`<button class="btn btn-primary icon-height mb-1"  title="Edit" onclick="StartDispatchCompleteTransit('${item.D_Code}','CDETAILS')"><i class="fa-solid fa-pencil"></i></button>
                         <button class="btn btn-danger icon-height mb-1" title="Delete" onclick="DeleteItem('${item.D_Code}','${item[`Order No`]}',this)"><i class="fa-regular fa-circle-xmark"></i></button>
                         <button class="btn btn-primary icon-height mb-1"  title="View" onclick="ViewDespatchTransit('${item.D_Code}','CDETAILS')"><i class="fa-solid fa fa-eye"></i></button>
-                        <button class="btn btn-primary icon-height mb-1"  title="Download" onclick="Report('${item.D_Code}')"><i class="fa-solid fa fa-download"></i></button>
+                        <button class="btn btn-primary icon-height mb-1"  title="Download" onclick="Report('${item.D_Code}','${item.Code}')"><i class="fa-solid fa fa-download"></i></button>
                         ${G_IsPSRMailOnOrderPacked ? `<button class="btn btn-success icon-height mb-1"  title="Send Mail" onclick="CheckMailSendBeforeSend('${item.D_Code}','Send')"><i class="fa-solid fa-envelope"></i></button>` : ''}
                         <button class="btn btn-info icon-height mb-1"  title="Update Box No" onclick="ShowUpdateBoxNo('${item.D_Code}','BOXDETAILS')"><i class="fa-solid fa fa-box"></i></button>
                     `)
@@ -1488,10 +1526,17 @@ function GetCompletedDespatchOrderList(Mode) {
 
 }
 
-async function StartDispatchCompleteTransit(Code, Mode, skipPermissionCheck) {
-    G_DispatchMaster_Code = Code;
+async function StartDispatchCompleteTransit(Code, Mode, skipPermissionCheck, dispatchMasterCodeForAll) {
+    var apiCode = Code;
+    if (Mode === 'AllDDETAILS') {
+        G_DispatchMaster_Code = dispatchMasterCodeForAll || G_DispatchMaster_Code;
+        apiCode = Code;
+    } else {
+        G_DispatchMaster_Code = Code;
+        apiCode = Code;
+    }
     G_Tab = 3;
-    $("#btnShowAll").hide();
+    $("#btnShowAll").show();
     if (!skipPermissionCheck) {
         const { hasPermission, msg } = await CheckOptionPermission('Edit', UserMaster_Code, UserModuleMaster_Code);
         if (hasPermission == false) {
@@ -1506,7 +1551,7 @@ async function StartDispatchCompleteTransit(Code, Mode, skipPermissionCheck) {
     $("#dvIsDelete").hide();
     applyPickingWorkflowChrome();
     $.ajax({
-        url: `${appBaseURL}/api/OrderMaster/GetOrderDetailsForDispatch?Code=${Code}&Mode=${Mode}&DispatchMaster_Code=${G_DispatchMaster_Code}`,
+        url: `${appBaseURL}/api/OrderMaster/GetOrderDetailsForDispatch?Code=${apiCode}&Mode=${Mode}&DispatchMaster_Code=${G_DispatchMaster_Code}`,
         type: 'GET',
         contentType: "application/json",
         dataType: "json",
@@ -1543,6 +1588,7 @@ async function StartDispatchCompleteTransit(Code, Mode, skipPermissionCheck) {
                     } else {
                         hiddenColumns = ["Code", "Manual Qty", "ROWSTATUS"];
                     }
+                    hiddenColumns = appendDispatchOrderRateVisibility(hiddenColumns, false);
                     const ColumnAlignment = {
                         "Ord Qty": "right;width:30px;",
                         "Order Quantity": "right;width:30px;",
@@ -1552,6 +1598,7 @@ async function StartDispatchCompleteTransit(Code, Mode, skipPermissionCheck) {
                         "Packing Qty": "right;width:70px;",
 						"Manual Qty": "right;width:70px;",
 						"MRP": "right;min-width:120px;width:120px;",
+                        "Order Rate": "right;min-width:100px;width:100px;",
                     };
                     const renameMap = {
                         "Item Name": G_ItemConfig[0].ItemNameHeader ? G_ItemConfig[0].ItemNameHeader : 'Item Name',
@@ -1567,6 +1614,7 @@ async function StartDispatchCompleteTransit(Code, Mode, skipPermissionCheck) {
                                 renamedItem[key] = item[key];
                             }
                         }
+                        normalizeDispatchOrderRateField(renamedItem);
 						renamedItem["MRP"] = dispatchMrpInputHtml(item);
                         renamedItem["Scan Qty"] = `
                         <input type="text" id="txtScanQty_${item.Code}" value="${item["Scan Qty"]}" onclick="ManualUpdateQtyAndMRP('${item["Item Code"]}', ${item["Bal Qty"]}, ${item["MRP"] == "NULL" ? 0 : item["MRP"]})" readonly class="box_border form-control form-control-sm text-right BizSolFormControl" autocomplete="off" placeholder="Scan Qty..">`,
@@ -1602,7 +1650,7 @@ function checkValidateqtyCompleteTransit(element, Code) {
 
     if (total > parseInt(item["Bal Qty"])) {
         toastr.error("Invalid Packing Qty!");
-        StartDispatchCompleteTransit(G_DispatchMaster_Code, "CDETAILS");
+        reloadDispatchCompleteDetailGrid();
         $("#txtManualQty_" + Code).focus();
     } else {
         var currentRow = $(element).closest("tr");
@@ -1625,11 +1673,11 @@ function checkValidateqtyCompleteTransit1(element, Code) {
 
     if (total > parseInt(item["Bal Qty"])) {
         toastr.error("Invalid Packing Qty!");
-        StartDispatchCompleteTransit(G_DispatchMaster_Code, "CDETAILS");
+        reloadDispatchCompleteDetailGrid();
     } else {
         if ($("#txtBoxNo").val() === '') {
             toastr.error("Please enter box no..!");
-            StartDispatchCompleteTransit(G_DispatchMaster_Code, "CDETAILS");
+            reloadDispatchCompleteDetailGrid();
             return;
         }
         $("#txtDispatchQty_" + Code).val(total);
@@ -1707,6 +1755,7 @@ async function ViewDespatchTransit(Code, Mode) {
     $("#txtCreatepage").show();
     $("#txtheaderdiv").show();
     $("#dvIsDelete").hide();
+    $("#btnShowAll").hide();
     applyPickingWorkflowChrome();
     $.ajax({
         url: `${appBaseURL}/api/OrderMaster/GetOrderDetailsForDispatch?Code=${Code}&Mode=${Mode}&DispatchMaster_Code=${G_DispatchMaster_Code}`,
@@ -1748,6 +1797,7 @@ async function ViewDespatchTransit(Code, Mode) {
                     } else {
                         hiddenColumns = ["Code", "Manual Qty", "ROWSTATUS"];
                     }
+                    hiddenColumns = appendDispatchOrderRateVisibility(hiddenColumns, true);
                     const ColumnAlignment = {
                         "Ord Qty": "right;width:30px;",
                         "Order Quantity": "right;width:30px;",
@@ -1756,6 +1806,7 @@ async function ViewDespatchTransit(Code, Mode) {
                         "Scan Qty": "right;width:70px;",
                         "Packing Qty": "right;width:70px;",
                         "Manual Qty": "right;width:70px;",
+                        "Order Rate": "right;min-width:100px;width:100px;",
                     };
                     const renameMap = {
                         "Item Name": G_ItemConfig[0].ItemNameHeader ? G_ItemConfig[0].ItemNameHeader : 'Item Name',
@@ -1771,6 +1822,7 @@ async function ViewDespatchTransit(Code, Mode) {
                                 renamedItem[key] = item[key];
                             }
                         }
+                        normalizeDispatchOrderRateField(renamedItem);
                         renamedItem["Scan Qty"] = `
                         <input type="text" id="txtScanQty_${item.Code}" value="${item["Scan Qty"]}" disabled class="box_border form-control form-control-sm text-right BizSolFormControl" autocomplete="off" placeholder="Scan Qty..">`,
                             renamedItem["Manual Qty"] = `
@@ -1965,7 +2017,7 @@ function ChangecolorTr() {
     if (G_UPDATEBOX == 'N') {
         rows.forEach((row) => {
             const tds = row.querySelectorAll('td');
-            const columnValue = tds[11]?.textContent.trim();
+            const columnValue = tds[12]?.textContent.trim();
             if (columnValue === 'GREEN') {
                 row.style.backgroundColor = '#07bb72';
 
@@ -1980,8 +2032,110 @@ function ChangecolorTr() {
 }
 
 setInterval(ChangecolorTr, 100);
+function buildDispatchExcelRowsFromAllDetails(orderMaster, details, includeOrderRate) {
+    var itemCodeHdr = G_ItemConfig[0].ItemCodeHeader ? G_ItemConfig[0].ItemCodeHeader : 'Item Code';
+    var itemNameHdr = G_ItemConfig[0].ItemNameHeader ? G_ItemConfig[0].ItemNameHeader : 'Item Name';
+    var remark = orderMaster.Remark != null ? orderMaster.Remark : '';
+    return (details || []).map(function (item) {
+        normalizeDispatchOrderRateField(item);
+        var mrp = item.MRP;
+        if (mrp === 'NULL' || mrp === null || mrp === '') mrp = 0;
+        var scanQty = parseFloat(item['Scan Qty']) || 0;
+        var packingQty = parseFloat(item['Packing Qty']) || 0;
+        var qtyForValue = scanQty > 0 ? scanQty : packingQty;
+        var row = {
+            'Order No': orderMaster.OrderNo || '',
+            'Client Name': orderMaster.AccountName || '',
+            'Packed Date': orderMaster.ChallanDate || '',
+            'Item Code': item['Item Code'],
+            'Item Name': item['Item Name'],
+            'Order Qty': item['Ord Qty'],
+            'Bal Qty': item['Bal Qty'],
+            'Scan Qty': scanQty,
+            'Packing Qty': packingQty,
+            'MRP': mrp,
+            'Total Value': (parseFloat(mrp) || 0) * qtyForValue,
+            'Box No': item['Box No'] === 'NULL' ? '' : (item['Box No'] || ''),
+            'Location': item.Location || '',
+            'Packed By': orderMaster.PackedBy || '',
+            'Remark': remark
+        };
+        if (itemCodeHdr !== 'Item Code') row[itemCodeHdr] = row['Item Code'];
+        if (itemNameHdr !== 'Item Name') row[itemNameHdr] = row['Item Name'];
+        if (itemCodeHdr !== 'Item Code') delete row['Item Code'];
+        if (itemNameHdr !== 'Item Name') delete row['Item Name'];
+        if (includeOrderRate) {
+            row['Order Rate'] = item['Order Rate'] != null ? item['Order Rate'] : 0;
+        }
+        return row;
+    });
+}
+function dispatchExcelDownloadShowAll(dispatchCode) {
+    var orderCode = $("#hfDownloadOrderCode").val();
+    function loadAllDetails(orderMasterCode) {
+        blockUI();
+        $.ajax({
+            url: `${appBaseURL}/api/OrderMaster/GetOrderDetailsForDispatch?Code=${orderMasterCode}&Mode=AllDDETAILS&DispatchMaster_Code=${dispatchCode}`,
+            type: 'GET',
+            contentType: "application/json",
+            dataType: "json",
+            beforeSend: function (xhr) {
+                xhr.setRequestHeader('Auth-Key', authKeyData);
+            },
+            success: function (response) {
+                unblockUI();
+                if (response && response.OrderDetial && response.OrderDetial.length > 0) {
+                    var orderMaster = (response.OrderMaster && response.OrderMaster[0]) || {};
+                    var includeOrderRate = G_Tab === 3
+                        && (G_IsShowOrderRateInDispatch
+                            || getFixParamValue('IsShowOrderRateInDispatch').toUpperCase() === 'Y');
+                    var rows = buildDispatchExcelRowsFromAllDetails(orderMaster, response.OrderDetial, includeOrderRate);
+                    Export(rows);
+                } else {
+                    toastr.error("Record not found...!");
+                }
+            },
+            error: function () {
+                unblockUI();
+                toastr.error("Record not found...!");
+            }
+        });
+    }
+    if (orderCode && orderCode !== '0') {
+        loadAllDetails(orderCode);
+        return;
+    }
+    blockUI();
+    $.ajax({
+        url: `${appBaseURL}/api/OrderMaster/GetOrderDetailsForDispatch?Code=${dispatchCode}&Mode=CDETAILS&DispatchMaster_Code=${dispatchCode}`,
+        type: 'GET',
+        contentType: "application/json",
+        dataType: "json",
+        beforeSend: function (xhr) {
+            xhr.setRequestHeader('Auth-Key', authKeyData);
+        },
+        success: function (response) {
+            unblockUI();
+            if (response && response.OrderMaster && response.OrderMaster.length > 0) {
+                var resolvedOrderCode = response.OrderMaster[0].Code;
+                $("#hfDownloadOrderCode").val(resolvedOrderCode);
+                loadAllDetails(resolvedOrderCode);
+            } else {
+                toastr.error("Record not found...!");
+            }
+        },
+        error: function () {
+            unblockUI();
+            toastr.error("Record not found...!");
+        }
+    });
+}
 function DispatchReport() {
     var Code = $("#hfDownloadCode").val();
+    if ($('#chkDispatchExcelShowAll').is(':checked')) {
+        dispatchExcelDownloadShowAll(Code);
+        return;
+    }
     $.ajax({
         url: `${appBaseURL}/api/OrderMaster/GetDispatchReport?Code=${Code}`,
         type: 'GET',
@@ -2054,9 +2208,11 @@ async function ShowUpdateBoxNo(Code, Mode) {
                     } else {
                         hiddenColumns = ["Code", "Manual Qty", "ROWSTATUS"];
                     }
+                    hiddenColumns = appendDispatchOrderRateVisibility(hiddenColumns, false);
                     const ColumnAlignment = {
                         "Box No": "right;width:70px;",
                         "Scan Qty": "right;width:70px;",
+                        "Order Rate": "right;min-width:100px;width:100px;",
                     };
                     const renameMap = {
                         "Item Name": G_ItemConfig[0].ItemNameHeader ? G_ItemConfig[0].ItemNameHeader : 'Item Name',
@@ -2072,6 +2228,7 @@ async function ShowUpdateBoxNo(Code, Mode) {
                                 renamedItem[key] = item[key];
                             }
                         }
+                        normalizeDispatchOrderRateField(renamedItem);
 
                         renamedItem["Scan Qty"] = `
                         <input type="text" id="txtScanQty_${item.Code}" value="${item["Scan Qty"]}" disabled class="box_border form-control form-control-sm text-right BizSolFormControl" autocomplete="off" placeholder="Scan Qty..">`;
@@ -2238,9 +2395,11 @@ function LoadPickedItemsForPacking(Code) {
                     } else {
                         hiddenColumns = ["Code", "Manual Qty", "ROWSTATUS"];
                     }
+                    hiddenColumns = appendDispatchOrderRateVisibility(hiddenColumns, false);
                     const ColumnAlignment = {
                         "Box No": "right;width:70px;",
                         "Scan Qty": "right;width:70px;",
+                        "Order Rate": "right;min-width:100px;width:100px;",
                     };
                     const renameMap = {
                         "Item Name": G_ItemConfig[0].ItemNameHeader ? G_ItemConfig[0].ItemNameHeader : 'Item Name',
@@ -2255,6 +2414,7 @@ function LoadPickedItemsForPacking(Code) {
                                 renamedItem[key] = item[key];
                             }
                         }
+                        normalizeDispatchOrderRateField(renamedItem);
                         renamedItem["Scan Qty"] = `
                         <input type="text" id="txtScanQty_${item.Code}" value="${item["Scan Qty"]}" disabled class="box_border form-control form-control-sm text-right BizSolFormControl" autocomplete="off" placeholder="Scan Qty..">`;
                         renamedItem["Box No"] = `
@@ -2391,7 +2551,7 @@ async function DeleteItemQty(code) {
                             StartDispatchTransit($("#hfCode").val(), G_DispatchMaster_Code, "AllDDETAILS");
                         }
                     } else if (G_Tab == 3) {
-                        StartDispatchCompleteTransit(G_DispatchMaster_Code, "CDETAILS");
+                        reloadDispatchCompleteDetailGrid();
                     }
                 } else {
                     toastr.error("Unexpected response format.");
@@ -2537,7 +2697,7 @@ function RefreshDispatchAfterManualChange() {
             StartDispatchTransit($("#hfCode").val(), G_DispatchMaster_Code, "AllDDETAILS", true);
         }
     } else if (G_Tab == 3) {
-        StartDispatchCompleteTransit(G_DispatchMaster_Code, "CDETAILS", true);
+        reloadDispatchCompleteDetailGrid(true);
     }
 }
 
@@ -2679,7 +2839,7 @@ function SaveManual() {
                         StartDispatchTransit($("#hfCode").val(), G_DispatchMaster_Code, "AllDDETAILS");
                     }
                 } else if (G_Tab == 3) {
-                    StartDispatchCompleteTransit(G_DispatchMaster_Code, "CDETAILS");
+                    reloadDispatchCompleteDetailGrid();
                 }
                 CloseManualModal();
                 if (G_IsPSRMailOnOrderPacked) {
@@ -2699,7 +2859,7 @@ function SaveManual() {
                         StartDispatchTransit($("#hfCode").val(), G_DispatchMaster_Code, "AllDDETAILS");
                     }
                 } else if (G_Tab == 3) {
-                    StartDispatchCompleteTransit(G_DispatchMaster_Code, "CDETAILS");
+                    reloadDispatchCompleteDetailGrid();
                 }
             }
         },
@@ -2768,8 +2928,9 @@ function GetDispatchReport() {
     });
 
 }
-function Report(Code) {
+function Report(Code, OrderMaster_Code) {
     $("#hfDownloadCode").val(Code);
+    $("#hfDownloadOrderCode").val(OrderMaster_Code || '0');
     showDispatchDownloadChooser();
     showDispatchModal('DownloadModal');
 }
@@ -3163,7 +3324,7 @@ function SaveMRPByItemInput(element, itemCode) {
 						StartDispatchTransit($("#hfCode").val(), G_DispatchMaster_Code, "AllDDETAILS");
 					}
 				} else if (G_Tab == 3) {
-					StartDispatchCompleteTransit(G_DispatchMaster_Code, "CDETAILS");
+					reloadDispatchCompleteDetailGrid();
 				}
 			} else {
 				var msg = "Unable to update MRP";
@@ -3407,6 +3568,7 @@ function showDispatchDownloadChooser() {
     $('#downloadModalTitle').text('Download');
     $('#dispatchDownloadChooser').removeClass('d-none');
     $('#dispatchPdfAmountPanel').addClass('d-none');
+    $('#chkDispatchExcelShowAll').prop('checked', false);
 }
 function OpenDispatchPdfAmountModal() {
     var code = parseInt($('#hfDownloadCode').val(), 10) || 0;

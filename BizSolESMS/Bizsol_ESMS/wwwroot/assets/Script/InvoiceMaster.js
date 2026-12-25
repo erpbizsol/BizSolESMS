@@ -718,7 +718,7 @@ function recalcRow($tr) {
     var qty = parseNum($tr.find('.inv-qty').text());
     if (!(qty > 0)) qty = 1;
     var mrp = parseNum($tr.find('.inv-mrp').text());
-    var basicRate = parseNum($tr.find('.inv-basic-rate').val());
+    var basicRate = parseNum($tr.find('.inv-basic-rate').text());
     var discPct = parseNum($tr.find('.inv-disc-pct').val());
     /** Disc % is off list MRP when present; when MRP is 0, discount and tax use Basic Rate. */
     var discBase = mrp > 0 ? mrp : basicRate;
@@ -830,10 +830,7 @@ function syncAllLinesToTaxMode() {
 }
 var G_InvSplitSync = false;
 function bindInvoiceItemEvents() {
-    $('#tblInvoiceItemsBody').off('input change', '.inv-basic-rate, .inv-disc-pct, .inv-gst, .inv-cgst-pct, .inv-sgst-pct');
-    $('#tblInvoiceItemsBody').on('input', '.inv-basic-rate', function () {
-        recalcInvoiceTotal();
-    });
+    $('#tblInvoiceItemsBody').off('input change', '.inv-disc-pct, .inv-gst, .inv-cgst-pct, .inv-sgst-pct');
     $('#tblInvoiceItemsBody').on('input', '.inv-gst', function () {
         var $tr = $(this).closest('tr');
         if (G_InvSplitSync) return;
@@ -1036,10 +1033,7 @@ async function invoiceMasterOpenGenerate(dispatchCode) {
                     '</span></td>';
                 body += '<td class="inv-cell-readonly text-end inv-qty text-nowrap">' + it.qty + '</td>';
                 body += '<td class="inv-cell-readonly text-end inv-mrp inv-mrp-col text-nowrap">' + formatMoney(it.mrp) + '</td>';
-                body +=
-                    '<td class="text-end align-middle"><input type="number" step="0.01" class="form-control form-control-sm text-end inv-basic-rate inv-line-input box_border" value="' +
-                    formatMoney(it.basicRate) +
-                    '" /></td>';
+                body += '<td class="inv-cell-readonly text-end inv-basic-rate text-nowrap">' + formatMoney(it.basicRate) + '</td>';
                 body += '<td class="inv-cell-readonly text-end inv-scan-mrp text-nowrap">' + formatMoney(scanInit) + '</td>';
                 body +=
                     '<td class="text-end align-middle"><input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm text-end inv-disc-pct inv-line-input box_border" value="' +
@@ -1119,7 +1113,7 @@ function validateBeforeSave() {
     var ok = true;
     $('#tblInvoiceItemsBody tr').each(function () {
         var $tr = $(this);
-        var basic = parseNum($tr.find('.inv-basic-rate').val());
+        var basic = parseNum($tr.find('.inv-basic-rate').text());
         if (basic <= 0) ok = false;
         var d = parseNum($tr.find('.inv-disc-pct').val());
         if (d < 0 || d > 100) ok = false;
@@ -1170,7 +1164,7 @@ function buildClientSnapshotFromForm() {
             itemName: $tr.find('.inv-item-name').text(),
             qty: parseNum($tr.find('.inv-qty').text()),
             mrp: parseNum($tr.find('.inv-mrp').text()),
-            basicRate: parseNum($tr.find('.inv-basic-rate').val()),
+            basicRate: parseNum($tr.find('.inv-basic-rate').text()),
             scanMrp: parseNum($tr.find('.inv-scan-mrp').text()),
             discPct: parseNum($tr.find('.inv-disc-pct').val()),
             discAmt: parseNum($tr.find('.inv-disc-amt').text()),

@@ -262,9 +262,16 @@
                         <level id="downloadModalTitle" style="color:white">Download</level>
                         <button type="button" class="close modal-close btn-sm" aria-label="Close" onclick="CloseDownloadModal()"><span aria-hidden="true">x</span></button>
                         <input type="hidden" id="hfDownloadCode" value="0"/>
+                        <input type="hidden" id="hfDownloadOrderCode" value="0" />
                         <input type="hidden" id="hfPdfDispatchMaster_Code" value="0" />
                     </div>
                     <div id="dispatchDownloadChooser" class="row" style="margin-top:10px;">
+                        <div class="col-12 mb-3 text-start px-4">
+                            <div class="form-check mb-0">
+                                <input class="form-check-input" type="checkbox" id="chkDispatchExcelShowAll" />
+                                <label class="form-check-label fw-semibold" for="chkDispatchExcelShowAll">Show all order</label>
+                            </div>
+                        </div>
                         <div class="col-sm-4 text-center mb-2">
                             <div style="width:80px; height:80px; margin: 0 auto;">
                                 <img src="~/assets/images/microsoft_office_excel.png" style="width:90%; height:90%;" />
