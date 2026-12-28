@@ -373,6 +373,8 @@ function normalizeInvoiceGenerateShapeForPrint(res) {
         }
         var hsn = String(L.HSNCode || L.HSN || '').trim();
         var gstPct = parseNum(L.GST != null ? L.GST : L.GSTRate);
+        var splitPct = parseNum(L.CGST) + parseNum(L.SGST);
+        if (!(gstPct > 0) && splitPct > 0) gstPct = splitPct;
         if (!(gstPct > 0)) {
             gstPct = 18;
         }
@@ -608,6 +610,13 @@ function invPrint2DefaultTermsHtml() {
 }
 function buildPrintHtml(snap, upiQrDataUrl) {
     if (!snap) return '';
+    if (!snap.taxMode) {
+        try {
+            var storedTaxMode = sessionStorage.getItem('esmsInvTaxMode:' + String(printOrderDispatchCode || ''));
+            if (storedTaxMode) snap.taxMode = storedTaxMode;
+        } catch (e) { /* private mode */ }
+    }
+    var igstMode = String(snap.taxMode || '') === 'IGST';
     var flags = getInvoicePrintFlags();
     /* Fixed GST invoice column set (matches supplied PDF/screenshot). */
     var showHsn = true;
@@ -682,8 +691,9 @@ function buildPrintHtml(snap, upiQrDataUrl) {
             listPrice = taxableLine / qty;
         }
         var halfRate = gstPct / 2;
-        var cgstAmt = taxAmt / 2;
-        var sgstAmt = taxAmt / 2;
+        var cgstAmt = igstMode ? 0 : taxAmt / 2;
+        var sgstAmt = igstMode ? 0 : taxAmt / 2;
+        var igstAmt = igstMode ? taxAmt : 0;
         var desc = (ln.itemCode ? esc(ln.itemCode) + ' ' : '') + esc(ln.itemName || '');
 
         rows += '<tr>';
@@ -695,10 +705,15 @@ function buildPrintHtml(snap, upiQrDataUrl) {
         rows += '<td class="tr">' + formatMoney(listPrice) + '</td>';
         if (showDisc) rows += '<td class="tr">' + formatMoney(discPct) + ' %</td>';
         if (showTax) {
-            rows += '<td class="tr">' + formatMoney(halfRate) + ' %</td>';
-            rows += '<td class="tr">' + formatMoney(cgstAmt) + '</td>';
-            rows += '<td class="tr">' + formatMoney(halfRate) + ' %</td>';
-            rows += '<td class="tr">' + formatMoney(sgstAmt) + '</td>';
+            if (igstMode) {
+                rows += '<td class="tr">' + formatMoney(gstPct) + ' %</td>';
+                rows += '<td class="tr">' + formatMoney(igstAmt) + '</td>';
+            } else {
+                rows += '<td class="tr">' + formatMoney(halfRate) + ' %</td>';
+                rows += '<td class="tr">' + formatMoney(cgstAmt) + '</td>';
+                rows += '<td class="tr">' + formatMoney(halfRate) + ' %</td>';
+                rows += '<td class="tr">' + formatMoney(sgstAmt) + '</td>';
+            }
         }
         rows += '<td class="tr">' + formatMoney(amount) + '</td>';
         rows += '</tr>';
@@ -721,21 +736,27 @@ function buildPrintHtml(snap, upiQrDataUrl) {
             : (formatMoney(tb.gstPct) + '%');
         taxRows += '<td class="tc">' + rateLabel + '</td>';
         taxRows += '<td class="tr">' + formatMoney(tb.taxable) + '</td>';
-        taxRows += '<td class="tr">' + formatMoney(tb.cgst) + '</td>';
-        taxRows += '<td class="tr">' + formatMoney(tb.sgst) + '</td>';
+        if (igstMode) {
+            taxRows += '<td class="tr">' + formatMoney(tb.totalTax) + '</td>';
+        } else {
+            taxRows += '<td class="tr">' + formatMoney(tb.cgst) + '</td>';
+            taxRows += '<td class="tr">' + formatMoney(tb.sgst) + '</td>';
+        }
         taxRows += '<td class="tr">' + formatMoney(tb.totalTax) + '</td>';
         taxRows += '</tr>';
     });
 
     var grandCells = '<td colspan="3" class="tc">Grand Total</td>';
     grandCells += '<td colspan="2" class="tr">' + formatMoney(sumQty) + ' Pcs.</td>';
-    grandCells += '<td></td><td></td><td></td><td></td><td></td><td></td>';
+    grandCells += '<td></td><td></td>';
+    if (!igstMode) grandCells += '<td></td><td></td>';
+    grandCells += '<td></td><td></td>';
     grandCells += '<td class="tc">&#8377;</td>';
     grandCells += '<td class="tr">' + formatMoney(displayFinalAmt) + '</td>';
 
     /* Blank grid row — stretches to fill space between items and Grand Total so the footer stays at the page bottom. */
     var fillRow = '<tr class="fill">';
-    for (var fc = 0; fc < 12; fc++) fillRow += '<td></td>';
+    for (var fc = 0; fc < (igstMode ? 10 : 12); fc++) fillRow += '<td></td>';
     fillRow += '</tr>';
 
     var partyLines = '<div class="cust-name">' + esc(clientName) + '</div>';
@@ -849,9 +870,12 @@ function buildPrintHtml(snap, upiQrDataUrl) {
     html += '</tr></table></td></tr>';
 
     /* 11 shared columns; Amount column is 13% in item rows, split 3% (₹) + 10% (value) in the Grand Total row. */
+    var taxCols = igstMode
+        ? '<col style="width:10%"><col style="width:12%">'
+        : '<col style="width:7%"><col style="width:8%"><col style="width:7%"><col style="width:8%">';
     var baseCols = '<col style="width:4%"><col style="width:18%"><col style="width:8%">'
         + '<col style="width:6%"><col style="width:5%"><col style="width:8%"><col style="width:8%">'
-        + '<col style="width:7%"><col style="width:8%"><col style="width:7%"><col style="width:8%">';
+        + taxCols;
     var goodsCols = '<colgroup>' + baseCols + '<col style="width:13%"></colgroup>';
     var totalCols = '<colgroup>' + baseCols + '<col style="width:3%"><col style="width:10%"></colgroup>';
 
@@ -866,12 +890,18 @@ function buildPrintHtml(snap, upiQrDataUrl) {
     html += '<th rowspan="2">Unit</th>';
     html += '<th rowspan="2">List Price</th>';
     html += '<th rowspan="2">Discount</th>';
-    html += '<th colspan="2">CGST</th>';
-    html += '<th colspan="2">SGST</th>';
+    if (igstMode) {
+        html += '<th colspan="2">GST</th>';
+    } else {
+        html += '<th colspan="2">CGST</th>';
+        html += '<th colspan="2">SGST</th>';
+    }
     html += '<th rowspan="2">Amount(&#8377;)</th>';
     html += '</tr><tr>';
     html += '<th>Rate</th><th>Amount</th>';
-    html += '<th>Rate</th><th>Amount</th>';
+    if (!igstMode) {
+        html += '<th>Rate</th><th>Amount</th>';
+    }
     html += '</tr></thead><tbody>' + rows + '</tbody></table>';
     html += '<table class="goods lines">' + goodsCols + '<tbody>' + fillRow + '</tbody></table>';
     html += '<table class="goods total">' + totalCols + '<tbody><tr class="grand">' + grandCells + '</tr></tbody></table>';
@@ -880,7 +910,7 @@ function buildPrintHtml(snap, upiQrDataUrl) {
     html += '<tr><td class="sum-wrap">';
     if (showTax && taxRows) {
         html += '<table class="tax-sum"><thead><tr>';
-        html += '<th>Tax Rate</th><th>Taxable Amt.</th><th>CGST Amt.</th><th>SGST Amt.</th><th>Total Tax</th>';
+        html += '<th>Tax Rate</th><th>Taxable Amt.</th><th>' + (igstMode ? 'GST Amt.' : 'CGST Amt.') + '</th>' + (igstMode ? '' : '<th>SGST Amt.</th>') + '<th>Total Tax</th>';
         html += '</tr></thead><tbody>' + taxRows + '</tbody></table>';
     }
     html += '<div class="words">' + esc(invPrint2AmountInWords(displayFinalAmt)) + '</div>';

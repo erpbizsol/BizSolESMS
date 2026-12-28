@@ -11,6 +11,7 @@ using Newtonsoft.Json.Linq;
 using QRCoder;
 using System.Collections.Generic;
 using System.Data;
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -214,6 +215,7 @@ namespace Bizsol_ESMS.Controllers
         public IActionResult PSRReportQR(int Code, string UserName, string AuthKey, string? CompanyCode = null)
         {
             JObject data = JObject.Parse(AuthKey);
+
             string connectionString = data["DefultMysqlTemp"]?.ToString();
 
             DataSet ds = new DataSet();
@@ -242,7 +244,7 @@ namespace Bizsol_ESMS.Controllers
                 ? ds.Tables[0].Rows[0]["IsPSRQRShow"]?.ToString() ?? "N"
                 : "N";
 
-            string reportPath = qrCompanyName=="Y"
+            string reportPath = qrCompanyName == "Y"
                 ? Path.Combine(Directory.GetCurrentDirectory(), "Reports", "PSRReportTata.rdlc")
                 : Path.Combine(Directory.GetCurrentDirectory(), "Reports", "PSRReport.rdlc");
 
@@ -256,13 +258,14 @@ namespace Bizsol_ESMS.Controllers
                 report.DataSources.Add(new ReportDataSource("PsrTabledata", ds.Tables[1]));
                 report.SetParameters(new[]
                 {
-                    new ReportParameter("PrintedBy", UserName),
-                    new ReportParameter("PrintedOn", DateTime.Now.ToString("dd-MM-yyyy HH:mm:ss"))
+                    new ReportParameter("PrintedBy", UserName ?? ""),
+                    BuildPrintedOnParameter(report, ds)
                 });
             }
             byte[] pdf = report.Render("PDF");
             return File(pdf, "application/pdf", "PSRReport.pdf");
         }
+
 
         private static string GetShowPriceVariationFlag(string? connectionString, DataSet ds)
         {
@@ -301,9 +304,73 @@ namespace Bizsol_ESMS.Controllers
             report.SetParameters(new[]
             {
                 new ReportParameter("PrintedBy", userName ?? ""),
-                new ReportParameter("PrintedOn", DateTime.Now.ToString("dd-MM-yyyy HH:mm:ss")),
+                BuildPrintedOnParameter(report, ds),
                 new ReportParameter("ShowPriceVariation", showPriceVariation)
             });
+        }
+
+        private static ReportParameter BuildPrintedOnParameter(LocalReport report, DataSet? ds)
+        {
+            string valueForReport = ResolvePrintedOnForReport(report, ds);
+            return new ReportParameter("PrintedOn", valueForReport);
+        }
+
+        private static string ResolvePrintedOnForReport(LocalReport report, DataSet? ds)
+        {
+            if (!TryResolvePrintedOn(ds, out DateTime printedOn, out string formattedText))
+                return "";
+
+            ReportParameterInfo? info = report.GetParameters()["PrintedOn"];
+            if (info?.DataType == ParameterDataType.DateTime)
+            {
+                return printedOn.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture);
+            }
+
+            return string.IsNullOrEmpty(formattedText)
+                ? printedOn.ToString("dd-MM-yyyy HH:mm:ss", CultureInfo.InvariantCulture)
+                : formattedText;
+        }
+
+        private static bool TryResolvePrintedOn(DataSet? ds, out DateTime printedOn, out string formattedText)
+        {
+            printedOn = default;
+            formattedText = "";
+            if (ds == null || ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0)
+                return false;
+
+            DataRow row = ds.Tables[0].Rows[0];
+            if (!row.Table.Columns.Contains("PrintedOn"))
+                return false;
+
+            object? raw = row["PrintedOn"];
+            if (raw == null || raw == DBNull.Value)
+                return false;
+
+            if (raw is DateTime dt)
+            {
+                printedOn = dt;
+                return true;
+            }
+
+            formattedText = raw.ToString()?.Trim() ?? "";
+            if (formattedText.Length == 0)
+                return false;
+
+            string[] exactFormats =
+            {
+                "dd-MM-yyyy HH:mm:ss",
+                "yyyy-MM-dd HH:mm:ss",
+                "yyyy-MM-ddTHH:mm:ss"
+            };
+
+            if (DateTime.TryParseExact(formattedText, exactFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out printedOn)
+                || DateTime.TryParse(formattedText, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out printedOn)
+                || DateTime.TryParse(formattedText, CultureInfo.CurrentCulture, DateTimeStyles.AssumeLocal, out printedOn))
+            {
+                return true;
+            }
+
+            return false;
         }
 
         private static void ApplyPsrUpiQrPayload(DataSet ds, int code)

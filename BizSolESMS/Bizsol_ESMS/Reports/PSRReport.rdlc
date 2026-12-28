@@ -1689,10 +1689,10 @@
             <Value>=First(Fields!QRCode.Value, "PsrDetailData")</Value>
             <MIMEType>image/png</MIMEType>
             <Sizing>FitProportional</Sizing>
-            <Top>20.01822cm</Top>
-            <Left>15.95721cm</Left>
-            <Height>3.87243cm</Height>
-            <Width>4.19805cm</Width>
+            <Top>22.08197cm</Top>
+            <Left>16.41325cm</Left>
+            <Height>3.26389cm</Height>
+            <Width>3.48625cm</Width>
             <ZIndex>23</ZIndex>
             <Style>
               <Border>
@@ -1701,7 +1701,7 @@
             </Style>
           </Image>
         </ReportItems>
-        <Height>23.89065cm</Height>
+        <Height>25.52225cm</Height>
         <Style />
       </Body>
       <Width>20.15526cm</Width>
@@ -1768,7 +1768,7 @@
       <Prompt>ReportParameter1</Prompt>
     </ReportParameter>
     <ReportParameter Name="PrintedOn">
-      <DataType>DateTime</DataType>
+      <DataType>String</DataType>
       <Prompt>ReportParameter1</Prompt>
     </ReportParameter>
   </ReportParameters>

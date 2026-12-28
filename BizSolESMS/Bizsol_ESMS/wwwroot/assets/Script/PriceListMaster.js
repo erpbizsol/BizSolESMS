@@ -9,6 +9,58 @@ let UserModuleMaster_Code = 0;
 const appBaseURL = sessionStorage.getItem('AppBaseURL');
 let G_PriceListData = [];
 let ItemDetail = [];
+let G_ItemByCodeUpper = null;
+let G_ItemByBarUpper = null;
+/** Cached import lines for fast save (avoids 21k+ DOM scans and ItemDetail.find). */
+let G_PriceListImportSaveLines = null;
+let G_PriceListImportSource = '';
+const PRICE_LIST_IMPORT_ROW_CHUNK = 400;
+const PRICE_LIST_MAX_IMPORT_LINES = 100000;
+/** Single save call — API chunks detail rows server-side. */
+const PRICE_LIST_SAVE_AJAX_TIMEOUT_MS = 3600000;
+const PRICE_LIST_ITEM_CODE_MAX_LEN = 16;
+const PRICE_LIST_ITEM_BARCODE_MAX_LEN = 20;
+
+function trimPriceListItemCode(val) {
+    return String(val == null ? '' : val).trim().substring(0, PRICE_LIST_ITEM_CODE_MAX_LEN);
+}
+
+function trimPriceListItemBarCode(val) {
+    return String(val == null ? '' : val).trim().substring(0, PRICE_LIST_ITEM_BARCODE_MAX_LEN);
+}
+
+function setPriceListBlockUIMessage(message) {
+    const overlay = document.getElementById('block-overlay');
+    if (!overlay) {
+        return;
+    }
+    const nodes = overlay.querySelectorAll('div');
+    const msgNode = nodes.length ? nodes[nodes.length - 1] : null;
+    if (msgNode) {
+        msgNode.textContent = message || 'Loading...';
+    }
+}
+
+function normalizePriceListSaveResponse(response) {
+    if (Array.isArray(response) && response.length) {
+        return response[0];
+    }
+    return response;
+}
+
+function formatPriceListExcelCell(val) {
+    if (val == null || val === '') {
+        return '';
+    }
+    if (typeof val === 'number' && isFinite(val)) {
+        if (Number.isInteger(val)) {
+            return String(val);
+        }
+        return String(val).trim();
+    }
+    return String(val).trim();
+}
+
 let lastValidEffectiveDate = '';
 let G_SystemCurrentDate = '';
 let effectiveDateLoadSeq = 0;
@@ -19,6 +71,17 @@ function isPriceListNewEntryMode() {
 
 function isPriceListImportMode() {
     return ($("#tab1").text() || '').trim() === 'IMPORT';
+}
+
+function isPriceListExcelImportSave() {
+    if (!isPriceListImportMode()) {
+        return false;
+    }
+    const source = String(G_PriceListImportSource || '').trim();
+    if (source) {
+        return source.toLowerCase() === 'excel';
+    }
+    return getPriceListImportFileType() === 'Excel';
 }
 function resolveItemMasterCodeForSaveRow($row) {
     let code = parseInt($row.find(".hfItemMasterCode").val(), 10) || 0;
@@ -258,19 +321,67 @@ $(document).ready(function () {
         addNewRow();
     });
     $(document).on('click', '.deleteRow', function () {
-        $(this).closest('tr').remove();
+        const row = this.closest('tr');
+        const isExcelRow = !!(row && row.classList.contains('pl-excel-row'));
+        if (isExcelRow && G_PriceListImportSaveLines) {
+            const excelRows = Array.prototype.slice.call(document.querySelectorAll('#PriceListData tr.pl-excel-row'));
+            const idx = excelRows.indexOf(row);
+            if (idx >= 0) {
+                G_PriceListImportSaveLines.splice(idx, 1);
+            }
+        } else {
+            G_PriceListImportSaveLines = null;
+        }
+        $(row).remove();
         refreshPriceListSerialNumbers();
         if ($('#PriceListData tr').length === 0) {
-            addNewRow();
+            if (isPriceListExcelGridMode()) {
+                G_PriceListImportSaveLines = [];
+            } else {
+                addNewRow();
+            }
         }
     });
-    $("#filePriceListPdfImport").on('change', function () {
+    $("#ddlPriceListImportType").on('change', function () {
+        updatePriceListImportFileAccept();
+        $("#filePriceListImport").val('');
+        $("#PriceListData").empty();
+        G_PriceListImportSaveLines = null;
+        G_PriceListImportSource = '';
+        setPriceListExcelGridMode(getPriceListImportFileType() === 'Excel');
+    });
+    $("#filePriceListImport").on('change', function () {
         const file = this.files && this.files[0];
         if (file) {
-            uploadPriceListPdfExtract(file);
+            uploadPriceListImportFile(file);
         }
     });
 });
+
+function getPriceListImportFileType() {
+    return ($("#ddlPriceListImportType").val() || 'PDF').trim();
+}
+
+function updatePriceListImportFileAccept() {
+    const isExcel = getPriceListImportFileType() === 'Excel';
+    const $file = $("#filePriceListImport");
+    if (isExcel) {
+        $file.attr('accept', '.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel');
+    } else {
+        $file.attr('accept', '.pdf,application/pdf');
+    }
+    $file.val('');
+    setPriceListExcelGridMode(isPriceListImportMode() && isExcel);
+}
+
+function isPriceListExcelGridMode() {
+    return $("#tblPriceListDetail").hasClass("price-list-excel-grid");
+}
+
+function setPriceListExcelGridMode(isExcel) {
+    $("#tblPriceListDetail").toggleClass("price-list-excel-grid", !!isExcel);
+    $("#btnAddNewRow").closest("tr").toggle(!isExcel);
+}
 
 function GetModuleMasterCode() {
     try {
@@ -349,10 +460,16 @@ function ShowPriceListMasterList(type) {
 
 function togglePriceListImportUi(tabLabel) {
     const isImport = tabLabel === 'IMPORT';
+    $("#divPriceListImportType").toggle(isImport);
     $("#divPriceListImportFile").toggle(isImport);
     setPriceListImportGridMode(isImport);
-    if (!isImport) {
-        $("#filePriceListPdfImport").val('');
+    if (isImport) {
+        $("#ddlPriceListImportType").val('PDF');
+        updatePriceListImportFileAccept();
+        setPriceListExcelGridMode(false);
+    } else {
+        $("#filePriceListImport").val('');
+        setPriceListExcelGridMode(false);
     }
 }
 
@@ -494,12 +611,23 @@ async function ImportFromPdf() {
     });
 }
 
-function uploadPriceListPdfExtract(file) {
+function uploadPriceListImportFile(file) {
     if (!file) {
         return;
     }
     if (($("#tab1").text() || '').trim() !== 'IMPORT' || !$("#txtCreatepage").is(':visible')) {
-        toastr.error('Open Import from the list page, then select a PDF file.');
+        toastr.error('Open Import from the list page, then select a file.');
+        return;
+    }
+    if (getPriceListImportFileType() === 'Excel') {
+        uploadPriceListExcelImport(file);
+        return;
+    }
+    uploadPriceListPdfExtract(file);
+}
+
+function uploadPriceListPdfExtract(file) {
+    if (!file) {
         return;
     }
     const name = (file.name || '').trim();
@@ -522,16 +650,20 @@ function uploadPriceListPdfExtract(file) {
             xhr.setRequestHeader('Auth-Key', authKeyHeader());
         },
         success: function (response) {
-            unblockUI();
             if (typeof response === 'string') {
                 try {
                     response = JSON.parse(response);
                 } catch (e) {
+                    unblockUI();
                     toastr.error('Invalid response from PDF extract.');
                     return;
                 }
             }
-            applyPdfExtractToImportForm(response);
+            const ok = applyPdfExtractToImportForm(response, 'PDF');
+            unblockUI();
+            if (ok === false) {
+                return;
+            }
         },
         error: function (xhr) {
             unblockUI();
@@ -554,10 +686,209 @@ function uploadPriceListPdfExtract(file) {
     });
 }
 
-function showInvalidPdfImport() {
-    toastr.error('Invalid Pdf');
+function showInvalidImport(sourceLabel) {
+    const label = sourceLabel || getPriceListImportFileType();
+    toastr.error('Invalid ' + label + ' file or no importable rows found.');
     $("#PriceListData").empty();
-    $("#filePriceListPdfImport").val('');
+    $("#filePriceListImport").val('');
+}
+
+function showInvalidPdfImport() {
+    showInvalidImport('PDF');
+}
+
+function normalizePriceListExcelHeaderLabel(label) {
+    return String(label || '')
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .replace(/[^a-z0-9\s/]/g, '')
+        .replace(/\//g, ' ')
+        .replace(/\s+/g, '_');
+}
+
+function isPriceListExcelCodeHeader(h) {
+    if (!h) {
+        return false;
+    }
+    const codeKeys = [
+        'ffpl_p_n', 'ffpl_pn', 'ffplpn', 'p_n',
+        'item_code', 'itemcode', 'product_code', 'productcode',
+        'part_', 'part', 'part_no', 'partno', 'part_code', 'partcode'
+    ];
+    if (codeKeys.indexOf(h) >= 0) {
+        return true;
+    }
+    if (h.indexOf('part') === 0 || (h.indexOf('part') >= 0 && (h.indexOf('no') >= 0 || h.indexOf('num') >= 0 || h.indexOf('code') >= 0))) {
+        return true;
+    }
+    return h.indexOf('ffpl') >= 0 && h.indexOf('pn') >= 0;
+}
+
+function isPriceListExcelNameHeader(h) {
+    if (!h) {
+        return false;
+    }
+    if (h === 'description' || h === 'item_name' || h === 'itemname'
+        || h === 'product_name' || h === 'productname'
+        || h === 'part_description' || h === 'partdescription') {
+        return true;
+    }
+    return h.indexOf('description') >= 0 || h.indexOf('part_desc') >= 0;
+}
+
+function findPriceListExcelHeaderRow(rows) {
+    if (!rows || !rows.length) {
+        return null;
+    }
+    const limit = Math.min(rows.length, 40);
+    for (let r = 0; r < limit; r++) {
+        const row = rows[r];
+        if (!row || !row.length) {
+            continue;
+        }
+        const normalized = row.map(normalizePriceListExcelHeaderLabel);
+        let codeIdx = -1;
+        for (let c = 0; c < normalized.length; c++) {
+            if (isPriceListExcelCodeHeader(normalized[c])) {
+                codeIdx = c;
+                break;
+            }
+        }
+        if (codeIdx < 0) {
+            continue;
+        }
+        let nameIdx = -1;
+        let rateIdx = -1;
+        let rateScore = -1;
+        const rateScores = {
+            revised_dap: 100,
+            reviseddap: 100,
+            dap: 55,
+            rate: 45,
+            revised_mrp: 35,
+            revisedmrp: 35,
+            mrp: 30,
+            price: 15,
+            sale_rate: 12
+        };
+        for (let c = 0; c < normalized.length; c++) {
+            const h = normalized[c];
+            if (!h) {
+                continue;
+            }
+            if (nameIdx < 0 && isPriceListExcelNameHeader(h)) {
+                nameIdx = c;
+            }
+            let score = rateScores[h];
+            if (score == null && h.indexOf('mrp') >= 0) {
+                score = 30;
+            }
+            if (score == null && (h.indexOf('dap') >= 0 || h.indexOf('rate') >= 0 || h.indexOf('price') >= 0)) {
+                score = 20;
+            }
+            if (score != null && score > rateScore) {
+                rateScore = score;
+                rateIdx = c;
+            }
+        }
+        if (rateIdx < 0) {
+            continue;
+        }
+        return { headerRowIndex: r, codeIdx: codeIdx, nameIdx: nameIdx, rateIdx: rateIdx, rateHeader: normalized[rateIdx] || '' };
+    }
+    return null;
+}
+
+function parsePriceListExcelRows(rows) {
+    const headerInfo = findPriceListExcelHeaderRow(rows);
+    if (!headerInfo) {
+        return [];
+    }
+    const lines = [];
+    for (let i = headerInfo.headerRowIndex + 1; i < rows.length; i++) {
+        const row = rows[i];
+        if (!row || !row.length) {
+            continue;
+        }
+        const itemCode = trimPriceListItemCode(formatPriceListExcelCell(row[headerInfo.codeIdx]));
+        if (!itemCode) {
+            continue;
+        }
+        const itemName = headerInfo.nameIdx >= 0
+            ? formatPriceListExcelCell(row[headerInfo.nameIdx])
+            : '';
+        const rateVal = row[headerInfo.rateIdx];
+        const line = {
+            ItemCode: itemCode,
+            ItemName: itemName
+        };
+        const rateHdr = headerInfo.rateHeader || '';
+        if (rateHdr === 'mrp' || rateHdr.indexOf('mrp') >= 0) {
+            line.MRP = rateVal;
+        } else {
+            line.revised_dap = rateVal;
+        }
+        lines.push(line);
+    }
+    return lines;
+}
+
+function uploadPriceListExcelImport(file) {
+    const name = (file.name || '').trim();
+    const ext = name.includes('.') ? name.split('.').pop().toLowerCase() : '';
+    if (ext !== 'xlsx' && ext !== 'xls') {
+        toastr.error('Please select an Excel file (.xlsx or .xls).');
+        return;
+    }
+    if (typeof XLSX === 'undefined') {
+        toastr.error('Excel library not loaded. Please refresh the page.');
+        return;
+    }
+    blockUI();
+    const reader = new FileReader();
+    reader.onload = function (e) {
+        try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, {
+                type: 'array',
+                cellDates: false,
+                cellNF: false,
+                cellStyles: false,
+                sheetStubs: false
+            });
+            if (!workbook.SheetNames || !workbook.SheetNames.length) {
+                unblockUI();
+                showInvalidImport('Excel');
+                return;
+            }
+            const sheet = workbook.Sheets[workbook.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: '' });
+            const extractLines = parsePriceListExcelRows(rows);
+            if (!hasImportablePdfGridRows(extractLines)) {
+                unblockUI();
+                showInvalidImport('Excel');
+                return;
+            }
+            if (!applyImportedDetailLines(extractLines, 'Excel')) {
+                unblockUI();
+                showInvalidImport('Excel');
+            } else {
+                unblockUI();
+            }
+        } catch (err) {
+            unblockUI();
+            if (typeof console !== 'undefined' && console.error) {
+                console.error('Price list Excel import failed', err);
+            }
+            showInvalidImport('Excel');
+        }
+    };
+    reader.onerror = function () {
+        unblockUI();
+        toastr.error('Failed to read Excel file.');
+    };
+    reader.readAsArrayBuffer(file);
 }
 
 function hasImportablePdfGridRows(extractLines) {
@@ -575,22 +906,24 @@ function hasImportablePdfGridRows(extractLines) {
     });
 }
 
-function applyPdfExtractToImportForm(response) {
+function applyPdfExtractToImportForm(response, sourceLabel) {
     if (!response) {
-        showInvalidPdfImport();
-        return;
+        showInvalidImport(sourceLabel || 'PDF');
+        return false;
     }
     const rawLines = normalizePdfExtractResponse(response);
     if (response.success === false || !hasImportablePdfGridRows(rawLines)) {
-        showInvalidPdfImport();
-        return;
+        showInvalidImport(sourceLabel || 'PDF');
+        return false;
     }
     if (Array.isArray(response.errors) && response.errors.length) {
         toastr.warning(response.errors.join(' '));
     }
-    if (!applyImportedDetailLines(rawLines)) {
-        showInvalidPdfImport();
+    if (!applyImportedDetailLines(rawLines, sourceLabel || 'PDF')) {
+        showInvalidImport(sourceLabel || 'PDF');
+        return false;
     }
+    return true;
 }
 
 function parsePdfGridRate(val) {
@@ -621,9 +954,49 @@ function normalizePdfExtractResponse(response) {
     return [];
 }
 
+function rebuildItemDetailLookups() {
+    G_ItemByCodeUpper = Object.create(null);
+    G_ItemByBarUpper = Object.create(null);
+    ItemDetail.forEach(function (entry) {
+        const codeKey = String(entry.ItemCode || '').trim().toUpperCase();
+        const barKey = String(entry.ItemBarCode || '').trim().toUpperCase();
+        if (codeKey && !G_ItemByCodeUpper[codeKey]) {
+            G_ItemByCodeUpper[codeKey] = entry;
+        }
+        if (barKey && !G_ItemByBarUpper[barKey]) {
+            G_ItemByBarUpper[barKey] = entry;
+        }
+    });
+}
+
+function ensureItemDetailLookups() {
+    if (!G_ItemByCodeUpper || !G_ItemByBarUpper) {
+        rebuildItemDetailLookups();
+    }
+}
+
+function findItemMasterEntry(itemCode, itemBarCode) {
+    ensureItemDetailLookups();
+    let item = null;
+    if (itemCode) {
+        item = G_ItemByCodeUpper[String(itemCode).trim().toUpperCase()] || null;
+    }
+    if (!item && itemBarCode) {
+        item = G_ItemByBarUpper[String(itemBarCode).trim().toUpperCase()] || null;
+    }
+    if (!item && itemCode) {
+        item = G_ItemByBarUpper[String(itemCode).trim().toUpperCase()] || null;
+    }
+    return item;
+}
+
 function buildDetailLineFromExtract(raw) {
-    let itemCode = String(pickField(raw, 'ItemCode', 'itemCode') || pickField(raw, 'ProductCode', 'productCode') || pickPdfGridField(raw, 'ffpl_p_n') || '').trim();
-    let itemBarCode = String(pickField(raw, 'ItemBarCode', 'itemBarCode') || pickField(raw, 'BarCode', 'barCode') || '').trim();
+    let itemCode = trimPriceListItemCode(
+        pickField(raw, 'ItemCode', 'itemCode') || pickField(raw, 'ProductCode', 'productCode') || pickPdfGridField(raw, 'ffpl_p_n') || ''
+    );
+    let itemBarCode = trimPriceListItemBarCode(
+        pickField(raw, 'ItemBarCode', 'itemBarCode') || pickField(raw, 'BarCode', 'barCode') || ''
+    );
     let itemName = String(pickField(raw, 'ItemName', 'itemName') || pickField(raw, 'ProductName', 'productName') || pickPdfGridField(raw, 'description') || '').trim();
     let rate = parsePdfGridRate(pickPdfGridField(raw, 'revised_dap'));
     if (rate === '') {
@@ -631,21 +1004,7 @@ function buildDetailLineFromExtract(raw) {
     }
     let itemMasterCode = pickField(raw, 'ItemMaster_Code', 'itemMaster_Code');
 
-    let item = null;
-    if (itemCode) {
-        const codeUpper = itemCode.toUpperCase();
-        item = ItemDetail.find(function (entry) {
-            return String(entry.ItemCode || '').trim().toUpperCase() === codeUpper;
-        });
-    }
-    if (!item && itemBarCode) {
-        item = ItemDetail.find(function (entry) { return entry.ItemBarCode === itemBarCode; });
-    }
-    if (!item && itemName) {
-        item = ItemDetail.find(function (entry) {
-            return entry.ItemName === itemName || (entry.ItemName + ' (' + entry.ItemCode + ')') === itemName;
-        });
-    }
+    const item = findItemMasterEntry(itemCode, itemBarCode);
     if (item) {
         itemMasterCode = item.Code != null ? item.Code : item.code;
         itemCode = item.ItemCode;
@@ -653,21 +1012,8 @@ function buildDetailLineFromExtract(raw) {
             itemName = item.ItemName;
         }
     }
-    if (itemCode) {
+    if (itemCode && !itemBarCode) {
         itemBarCode = itemCode;
-    }
-    if (!(parseInt(itemMasterCode, 10) > 0) && itemCode) {
-        const codeUpper = itemCode.toUpperCase();
-        const byCodeOrBar = ItemDetail.find(function (entry) {
-            const c = String(entry.ItemCode || '').trim().toUpperCase();
-            const b = String(entry.ItemBarCode || '').trim().toUpperCase();
-            return c === codeUpper || b === codeUpper;
-        });
-        if (byCodeOrBar) {
-            itemMasterCode = byCodeOrBar.Code != null ? byCodeOrBar.Code : byCodeOrBar.code;
-            itemCode = byCodeOrBar.ItemCode;
-            itemBarCode = itemCode;
-        }
     }
 
     return {
@@ -679,30 +1025,119 @@ function buildDetailLineFromExtract(raw) {
     };
 }
 
-function applyImportedDetailLines(extractLines) {
+function escapePriceListAttr(val) {
+    return String(val == null ? '' : val)
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;');
+}
+
+function escapePriceListHtml(val) {
+    return String(val == null ? '' : val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function priceListImportRowHtml(line, serialNo) {
+    const masterCode = pickField(line, 'ItemMaster_Code', 'itemMaster_Code') || 0;
+    const itemCode = escapePriceListAttr(pickField(line, 'ItemCode', 'itemCode'));
+    const itemName = escapePriceListAttr(pickField(line, 'ItemName', 'itemName'));
+    const itemBarCode = escapePriceListAttr(pickField(line, 'ItemBarCode', 'itemBarCode'));
+    const rate = pickField(line, 'Rate', 'rate');
+    const rateText = rate !== '' && rate != null ? escapePriceListAttr(formatRateTwoDecimals(rate)) : '';
+    return '<tr class="pl-import-row">' +
+        '<td class="col-pl-sno text-center"><span class="pl-sno-text">' + serialNo + '</span></td>' +
+        '<td><input type="hidden" class="hfItemMasterCode" value="' + escapePriceListAttr(masterCode) + '" />' +
+        '<input type="text" disabled class="txtItemCode box_border form-control form-control-sm mandatory" value="' + itemCode + '" autocomplete="off" maxlength="' + PRICE_LIST_ITEM_CODE_MAX_LEN + '" /></td>' +
+        '<td><input type="text" disabled class="txtItemName box_border form-control form-control-sm mandatory" value="' + itemName + '" autocomplete="off" maxlength="200"/></td>' +
+        '<td><input type="text" disabled class="txtItemBarCode box_border form-control form-control-sm mandatory" value="' + itemBarCode + '" autocomplete="off" maxlength="20" /></td>' +
+        '<td><input type="text" class="txtRate box_border form-control form-control-sm text-right mandatory" value="' + rateText + '" onkeypress="return OnKeyDownPressFloatTextBox(event, this);" oninput="restrictRateInput(this);" onfocusout="formatRateOnBlur(this);" autocomplete="off" maxlength="15" /></td>' +
+        '<td><button type="button" class="btn btn-danger icon-height mb-1 deleteRow" title="Delete"><i class="fa-regular fa-circle-xmark"></i></button></td>' +
+        '</tr>';
+}
+
+function priceListExcelRowHtml(line, serialNo) {
+    const itemCode = escapePriceListHtml(pickField(line, 'ItemCode', 'itemCode'));
+    const itemName = escapePriceListHtml(pickField(line, 'ItemName', 'itemName'));
+    const itemBarCode = escapePriceListHtml(pickField(line, 'ItemBarCode', 'itemBarCode'));
+    const rate = pickField(line, 'Rate', 'rate');
+    const rateText = rate !== '' && rate != null ? escapePriceListHtml(formatRateTwoDecimals(rate)) : '';
+    return '<tr class="pl-import-row pl-excel-row">' +
+        '<td class="col-pl-sno text-center"><span class="pl-sno-text">' + serialNo + '</span></td>' +
+        '<td class="pl-excel-cell">' + itemCode + '</td>' +
+        '<td class="pl-excel-cell">' + itemName + '</td>' +
+        '<td class="pl-excel-cell">' + itemBarCode + '</td>' +
+        '<td class="pl-excel-cell text-end">' + rateText + '</td>' +
+        '<td class="text-center"><button type="button" class="btn btn-danger icon-height mb-1 deleteRow" title="Delete"><i class="fa-regular fa-circle-xmark"></i></button></td>' +
+        '</tr>';
+}
+
+function renderPriceListImportRows(lines, asExcelGrid) {
+    const tbody = document.getElementById('PriceListData');
+    if (!tbody || !lines.length) {
+        return;
+    }
+    let chunkHtml = '';
+    let chunkCount = 0;
+    for (let i = 0; i < lines.length; i++) {
+        chunkHtml += asExcelGrid
+            ? priceListExcelRowHtml(lines[i], i + 1)
+            : priceListImportRowHtml(lines[i], i + 1);
+        chunkCount += 1;
+        if (chunkCount >= PRICE_LIST_IMPORT_ROW_CHUNK || i === lines.length - 1) {
+            if (!tbody.children.length) {
+                tbody.innerHTML = chunkHtml;
+            } else {
+                tbody.insertAdjacentHTML('beforeend', chunkHtml);
+            }
+            chunkHtml = '';
+            chunkCount = 0;
+        }
+    }
+}
+
+function applyImportedDetailLines(extractLines, sourceLabel) {
+    ensureItemDetailLookups();
     $("#PriceListData").empty();
     const lines = [];
-    const seenMaster = {};
-    extractLines.forEach(function (raw) {
-        const line = buildDetailLineFromExtract(raw);
+    const seenMaster = Object.create(null);
+    for (let i = 0; i < extractLines.length; i++) {
+        const line = buildDetailLineFromExtract(extractLines[i]);
         if (!line.ItemCode) {
-            return;
+            continue;
         }
         const masterKey = String(line.ItemMaster_Code || line.ItemCode).toUpperCase();
         if (seenMaster[masterKey]) {
-            return;
+            continue;
         }
         seenMaster[masterKey] = true;
         lines.push(line);
-    });
+    }
     if (!lines.length) {
         return false;
     }
-    lines.forEach(function (line, index) {
-        addNewRowEdit(index, line, true);
+    if (lines.length > PRICE_LIST_MAX_IMPORT_LINES) {
+        toastr.error('Too many rows (' + lines.length + '). Maximum import is ' + PRICE_LIST_MAX_IMPORT_LINES + '.');
+        return false;
+    }
+    G_PriceListImportSource = sourceLabel || getPriceListImportFileType();
+    G_PriceListImportSaveLines = lines.map(function (line) {
+        return {
+            ItemMaster_Code: line.ItemMaster_Code || 0,
+            ItemCode: line.ItemCode,
+            ItemName: line.ItemName,
+            ItemBarCode: line.ItemBarCode,
+            Rate: line.Rate
+        };
     });
-    refreshPriceListSerialNumbers();
-    toastr.success(lines.length + ' item(s) loaded from PDF (Rate = Revised DAP). Please verify and save.');
+    const asExcelGrid = String(G_PriceListImportSource).toLowerCase() === 'excel';
+    setPriceListExcelGridMode(asExcelGrid);
+    renderPriceListImportRows(lines, asExcelGrid);
+    const src = sourceLabel || 'file';
+    const rateNote = (sourceLabel === 'Excel') ? 'Rate = MRP or Revised DAP column' : 'Rate = Revised DAP';
+    toastr.success(lines.length + ' item(s) loaded from ' + src + ' (' + rateNote + '). Please verify and save.');
     return true;
 }
 
@@ -722,7 +1157,9 @@ function ClearData() {
     $("#hfCode").val("0");
     $("#txtEntryNo").val("");
     $("#PriceListData").empty();
-    $("#filePriceListPdfImport").val('');
+    $("#filePriceListImport").val('');
+    G_PriceListImportSaveLines = null;
+    G_PriceListImportSource = '';
 }
 
 function fetchAndSetCurrentDates(afterSet) {
@@ -864,6 +1301,7 @@ function GetItemDetails() {
         success: function (response) {
             if (response.length > 0) {
                 ItemDetail = response;
+                rebuildItemDetailLookups();
                 let options1 = '', options2 = '', options3 = '';
                 response.forEach(item => {
                     options1 += '<option value="' + item.ItemBarCode + '"></option>';
@@ -888,7 +1326,7 @@ function pickField(obj, pascalKey, camelKey) {
 function rowHtml() {
     return `
         <td class="col-pl-sno text-center"><span class="pl-sno-text"></span></td>
-        <td><input type="hidden" class="hfItemMasterCode" value="0" /><input type="text" list="txtItemCode" onfocusout="validateItemInput(this,'ItemCode');" onfocus="focusblank(this);" class="txtItemCode box_border form-control form-control-sm mandatory" onchange="FillallItemfield(this,'ItemCode');" autocomplete="off" maxlength="200" /></td>
+        <td><input type="hidden" class="hfItemMasterCode" value="0" /><input type="text" list="txtItemCode" onfocusout="validateItemInput(this,'ItemCode');" onfocus="focusblank(this);" class="txtItemCode box_border form-control form-control-sm mandatory" onchange="FillallItemfield(this,'ItemCode');" autocomplete="off" maxlength="16" /></td>
         <td><input type="text" list="txtItemName" onfocusout="validateItemInput(this,'ItemName');" onfocus="focusblank(this);" class="txtItemName box_border form-control form-control-sm mandatory" onchange="FillallItemfield(this,'ItemName');" autocomplete="off" maxlength="200"/></td>
         <td><input type="text" list="txtItemBarCode" onfocusout="validateItemInput(this,'BarCode');" onfocus="focusblank(this);" class="txtItemBarCode box_border form-control form-control-sm mandatory" onchange="FillallItemfield(this,'BarCode');" autocomplete="off" maxlength="20" /></td>
         <td><input type="text" class="txtRate box_border form-control form-control-sm text-right mandatory" onkeypress="return OnKeyDownPressFloatTextBox(event, this);" oninput="restrictRateInput(this);" onfocusout="formatRateOnBlur(this);" autocomplete="off" maxlength="15" /></td>
@@ -1271,6 +1709,22 @@ async function deleteItem(code, entryNo) {
     });
 }
 
+function canSkipSaveEffectiveDateApiCheck(effectiveDate) {
+    const eff = (effectiveDate || '').trim();
+    if (!eff) {
+        return false;
+    }
+    if (lastValidEffectiveDate && lastValidEffectiveDate.trim() === eff) {
+        if (isPriceListImportMode()) {
+            return true;
+        }
+        if (($("#tab1").text() || '').trim() === 'NEW' && !hasExistingPriceListData()) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function Save() {
     const entryDate = $("#txtEntryDate").val();
     const effectiveDate = $("#txtEffectiveDate").val();
@@ -1284,110 +1738,244 @@ function Save() {
         $("#txtEffectiveDate").focus();
         return;
     }
-    if (isPriceListNewEntryMode()) {
+    if (isPriceListNewEntryMode() && !canSkipSaveEffectiveDateApiCheck(effectiveDate)) {
         blockUI();
         validateEffectiveDateViaApi(effectiveDate, null, function () {
-            unblockUI();
             savePriceListAfterValidate(entryDate, effectiveDate);
         });
         return;
     }
 
+    blockUI();
     savePriceListAfterValidate(entryDate, effectiveDate);
 }
 
-function savePriceListAfterValidate(entryDate, effectiveDate) {
-    let validationFailed = false;
-    let hasLine = false;
-    const seenItemKeys = {};
-    const isImport = isPriceListImportMode();
-    $("#PriceListData tr").each(function () {
-        const row = $(this);
-        const itemCode = row.find(".txtItemCode").val();
-        const rate = row.find(".txtRate").val();
-        if (itemCode) {
-            hasLine = true;
-            if (!row.find(".txtItemBarCode").val()) {
-                toastr.error("Please select Item Bar code!");
-                validationFailed = true;
-                return false;
-            }
-            if (!row.find(".txtItemName").val()) {
-                toastr.error("Please select Item Name!");
-                validationFailed = true;
-                return false;
-            }
-            if (rate === '' || rate == null) {
-                toastr.error("Please enter Rate!");
-                validationFailed = true;
-                return false;
-            }
-            const itemMasterCode = resolveItemMasterCodeForSaveRow(row);
-            if (!isImport && itemMasterCode <= 0) {
-                toastr.error("Please select a valid item from the list!");
-                validationFailed = true;
-                return false;
-            }
-            const dupKey = itemMasterCode > 0
-                ? 'm:' + itemMasterCode
-                : 'c:' + String(itemCode).trim().toUpperCase();
-            if (seenItemKeys[dupKey]) {
-                toastr.error("Same item is already selected in another row.");
-                row.find(".txtItemCode").focus();
-                validationFailed = true;
-                return false;
-            }
-            seenItemKeys[dupKey] = true;
+function collectPriceListImportSavePayload(entryDate, effectiveDate) {
+    const lines = G_PriceListImportSaveLines;
+    if (!lines || !lines.length) {
+        return null;
+    }
+    const isExcelGrid = isPriceListExcelImportSave();
+    const tbody = document.getElementById('PriceListData');
+    const domRows = tbody ? tbody.querySelectorAll(isExcelGrid ? 'tr.pl-excel-row' : 'tr.pl-import-row') : [];
+    const syncRatesFromDom = !isExcelGrid && domRows.length === lines.length;
+    const seenItemKeys = Object.create(null);
+    const details = [];
+
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const codeTrim = trimPriceListItemCode(line.ItemCode);
+        if (!codeTrim) {
+            continue;
         }
-    });
-    if (validationFailed) return;
-    if (!hasLine) {
-        toastr.error("Please add at least one item.");
+        let barCode = trimPriceListItemBarCode(line.ItemBarCode || '');
+        if (!barCode) {
+            barCode = codeTrim;
+        }
+        const itemName = String(line.ItemName || '').trim() || codeTrim;
+        let rate = line.Rate;
+        if (syncRatesFromDom) {
+            const rateInput = domRows[i].querySelector('.txtRate');
+            const rateVal = rateInput ? rateInput.value : '';
+            if (rateVal === '' || rateVal == null) {
+                return { error: 'Please enter Rate!' };
+            }
+            rate = parseFloat(formatRateTwoDecimals(rateVal)) || 0;
+        } else if (rate === '' || rate == null) {
+            return { error: 'Please enter Rate!' };
+        } else {
+            rate = parseFloat(formatRateTwoDecimals(rate)) || 0;
+        }
+
+        let itemMasterCode = parseInt(line.ItemMaster_Code, 10) || 0;
+        if (itemMasterCode <= 0) {
+            const found = findItemMasterEntry(codeTrim, barCode);
+            if (found) {
+                itemMasterCode = parseInt(found.Code ?? found.code, 10) || 0;
+            }
+        }
+
+        const dupKey = itemMasterCode > 0 ? ('m:' + itemMasterCode) : ('c:' + codeTrim.toUpperCase());
+        if (seenItemKeys[dupKey]) {
+            continue;
+        }
+        seenItemKeys[dupKey] = true;
+        details.push({
+            ItemMaster_Code: itemMasterCode,
+            ItemCode: codeTrim,
+            ItemName: itemName,
+            ItemBarCode: barCode,
+            Rate: rate
+        });
+    }
+
+    if (!details.length) {
+        return { error: 'Please add at least one item.' };
+    }
+
+    return {
+        header: [{
+            Code: parseInt($("#hfCode").val(), 10) || 0,
+            EntryNo: $("#txtEntryNo").val(),
+            EntryDate: entryDate,
+            EffectiveDate: effectiveDate
+        }],
+        details: details
+    };
+}
+
+function collectPriceListSavePayload(entryDate, effectiveDate) {
+    if (isPriceListExcelImportSave()) {
+        const excelPayload = collectPriceListImportSavePayload(entryDate, effectiveDate);
+        if (excelPayload) {
+            return excelPayload;
+        }
+        return { error: 'Please import Excel data first.' };
+    }
+    if (isPriceListImportMode() && G_PriceListImportSaveLines && G_PriceListImportSaveLines.length) {
+        const fast = collectPriceListImportSavePayload(entryDate, effectiveDate);
+        if (fast) {
+            return fast;
+        }
+    }
+
+    const isImport = isPriceListImportMode();
+    const seenItemKeys = Object.create(null);
+    const details = [];
+    const domRows = document.querySelectorAll('#PriceListData tr');
+    for (let i = 0; i < domRows.length; i++) {
+        const row = domRows[i];
+        const itemCodeInput = row.querySelector('.txtItemCode');
+        const itemCode = itemCodeInput ? itemCodeInput.value : '';
+        if (!itemCode || !String(itemCode).trim()) {
+            continue;
+        }
+        const codeTrim = trimPriceListItemCode(itemCode);
+        const barInput = row.querySelector('.txtItemBarCode');
+        const nameInput = row.querySelector('.txtItemName');
+        const rateInput = row.querySelector('.txtRate');
+        let barCode = barInput ? trimPriceListItemBarCode(barInput.value) : '';
+        const itemName = nameInput ? String(nameInput.value || '').trim() : '';
+        const rateVal = rateInput ? rateInput.value : '';
+        if (!barCode && isImport && barInput) {
+            barCode = codeTrim;
+            barInput.value = codeTrim;
+        }
+        if (!barCode) {
+            return { error: 'Please select Item Bar code!' };
+        }
+        if (!itemName) {
+            return { error: 'Please select Item Name!' };
+        }
+        if (rateVal === '' || rateVal == null) {
+            return { error: 'Please enter Rate!' };
+        }
+        const hf = row.querySelector('.hfItemMasterCode');
+        let itemMasterCode = hf ? (parseInt(hf.value, 10) || 0) : 0;
+        if (itemMasterCode <= 0 && !isImport) {
+            itemMasterCode = resolveItemMasterCodeForSaveRow($(row));
+        } else if (itemMasterCode <= 0 && isImport) {
+            const found = findItemMasterEntry(codeTrim, barCode);
+            if (found) {
+                itemMasterCode = parseInt(found.Code ?? found.code, 10) || 0;
+            }
+        }
+        if (!isImport && itemMasterCode <= 0) {
+            return { error: 'Please select a valid item from the list!' };
+        }
+        const dupKey = itemMasterCode > 0 ? ('m:' + itemMasterCode) : ('c:' + codeTrim.toUpperCase());
+        if (seenItemKeys[dupKey]) {
+            return { error: 'Same item is already selected in another row.', focus: itemCodeInput };
+        }
+        seenItemKeys[dupKey] = true;
+        details.push({
+            ItemMaster_Code: itemMasterCode,
+            ItemCode: codeTrim,
+            ItemName: itemName || codeTrim,
+            ItemBarCode: barCode,
+            Rate: parseFloat(formatRateTwoDecimals(rateVal)) || 0
+        });
+    }
+    if (!details.length) {
+        return { error: 'Please add at least one item.' };
+    }
+    return {
+        header: [{
+            Code: parseInt($("#hfCode").val(), 10) || 0,
+            EntryNo: $("#txtEntryNo").val(),
+            EntryDate: entryDate,
+            EffectiveDate: effectiveDate
+        }],
+        details: details
+    };
+}
+
+function savePriceListAfterValidate(entryDate, effectiveDate) {
+    setPriceListBlockUIMessage('Preparing data...');
+    let payload;
+    try {
+        payload = collectPriceListSavePayload(entryDate, effectiveDate);
+    } catch (err) {
+        unblockUI();
+        toastr.error('Failed to prepare save data.');
+        return;
+    }
+    if (payload.error) {
+        unblockUI();
+        toastr.error(payload.error);
+        if (payload.focus) {
+            payload.focus.focus();
+        }
         return;
     }
 
-    const header = [{
-        Code: parseInt($("#hfCode").val(), 10) || 0,
-        EntryNo: $("#txtEntryNo").val(),
-        EntryDate: entryDate,
-        EffectiveDate: effectiveDate
-    }];
-    const details = [];
-    $("#PriceListData tr").each(function () {
-        const row = $(this);
-        const itemCode = row.find(".txtItemCode").val();
-        if (itemCode) {
-            details.push({
-                ItemMaster_Code: resolveItemMasterCodeForSaveRow(row),
-                ItemCode: String(itemCode).trim(),
-                ItemName: (row.find(".txtItemName").val() || '').trim(),
-                ItemBarCode: (row.find(".txtItemBarCode").val() || '').trim(),
-                Rate: parseFloat(formatRateTwoDecimals(row.find(".txtRate").val())) || 0
-            });
-        }
-    });
-
-    blockUI();
+    setPriceListBlockUIMessage('Saving...');
+    const saveApiName = isPriceListExcelImportSave()
+        ? 'SavePriceListExcelMaster'
+        : 'SavePriceListMaster';
     $.ajax({
-        url: `${appBaseURL}/api/PriceListMaster/SavePriceListMaster?UserMaster_Code=${UserMaster_Code}`,
+        url: `${appBaseURL}/api/PriceListMaster/${saveApiName}?UserMaster_Code=${UserMaster_Code}`,
         type: "POST",
         contentType: "application/json",
-        data: JSON.stringify({ PriceListMaster: header, PriceListDetail: details }),
+        timeout: PRICE_LIST_SAVE_AJAX_TIMEOUT_MS,
+        data: JSON.stringify({
+            PriceListMaster: payload.header,
+            PriceListDetail: payload.details.map(function (line) {
+                return {
+                    ItemMaster_Code: line.ItemMaster_Code || 0,
+                    ItemCode: line.ItemCode,
+                    ItemName: line.ItemName,
+                    ItemBarCode: line.ItemBarCode,
+                    Rate: line.Rate
+                };
+            })
+        }),
         beforeSend: function (xhr) {
             xhr.setRequestHeader("Auth-Key", authKeyHeader());
         },
         success: function (response) {
-            unblockUI();
-            if (response.Status === "Y") {
-                toastr.success(response.Msg);
-                ShowPriceListMasterList('Get');
-                BackMaster();
-            } else {
-                toastr.error(response.Msg || "Save failed.");
+            const saveRow = normalizePriceListSaveResponse(response);
+            const status = pickField(saveRow, 'Status', 'status');
+            const msg = pickField(saveRow, 'Msg', 'msg');
+            if (status !== 'Y') {
+                unblockUI();
+                toastr.error(msg || "Save failed.");
+                return;
             }
-        },
-        error: function (xhr) {
+            const savedCode = parseInt(pickField(saveRow, 'Code', 'code'), 10);
+            if (savedCode > 0) {
+                $("#hfCode").val(String(savedCode));
+            }
             unblockUI();
+            toastr.success(msg || 'Saved.');
+            BackMaster();
+        },
+        error: function (xhr, textStatus) {
+            unblockUI();
+            if (textStatus === 'timeout') {
+                toastr.error('Save timed out. Check Price List list for partial save. Increase API command timeout if needed.');
+                return;
+            }
             const msg = xhr.responseText || xhr.statusText || "An error occurred while saving the data.";
             toastr.error(msg.length > 200 ? "An error occurred while saving the data." : msg);
         }
