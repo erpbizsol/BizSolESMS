@@ -21,22 +21,47 @@ let G_IsPickingEnable = getFixParamValue('IsPickingEnable') === 'Y';
 let G_IsPSRMailOnOrderPacked = getFixParamValue('IsPSRMailOnOrderPacked') === 'Y';
 let G_IsManualMRPInOrderPacking = getFixParamValue('IsManualMRPInOrderPacking').toUpperCase() === 'Y';
 let G_IsShowOrderRateInDispatch = getFixParamValue('IsShowOrderRateInDispatch').toUpperCase() === 'Y';
+function dispatchShowOrderRateColumns() {
+    return G_Tab === 3
+        && (G_IsShowOrderRateInDispatch || getFixParamValue('IsShowOrderRateInDispatch').toUpperCase() === 'Y');
+}
 function appendDispatchOrderRateVisibility(hiddenColumns, isViewMode) {
     var cols = hiddenColumns ? hiddenColumns.slice() : [];
-    var showOrderRate = G_Tab === 3
-        && (G_IsShowOrderRateInDispatch || getFixParamValue('IsShowOrderRateInDispatch').toUpperCase() === 'Y');
-    if (!showOrderRate && cols.indexOf('Order Rate') === -1) {
-        cols.push('Order Rate');
-    } else if (showOrderRate) {
-        cols = cols.filter(function (c) { return c !== 'Order Rate'; });
-    }
+    var showOrderRate = dispatchShowOrderRateColumns();
+    ['Order Rate', 'MRP Deff'].forEach(function (col) {
+        if (!showOrderRate && cols.indexOf(col) === -1) {
+            cols.push(col);
+        } else if (showOrderRate) {
+            cols = cols.filter(function (c) { return c !== col; });
+        }
+    });
     return cols;
+}
+function dispatchParseAmount(v) {
+    if (v == null || v === '' || v === 'NULL') return 0;
+    var n = parseFloat(String(v).replace(/,/g, ''));
+    return isNaN(n) ? 0 : n;
 }
 function normalizeDispatchOrderRateField(row) {
     if (!row) return row;
     if (row['Order Rate'] == null || row['Order Rate'] === '') {
         if (row.OrderRate != null && row.OrderRate !== '') row['Order Rate'] = row.OrderRate;
         else if (row.Rate != null && row.Rate !== '' && row['MRP'] == null) row['Order Rate'] = row.Rate;
+    }
+    if (!dispatchShowOrderRateColumns()) return row;
+
+    if (row['MRP Deff'] == null || row['MRP Deff'] === '' || row['MRP Deff'] === 'NULL') {
+        var altDiff = row.MRPDeff != null ? row.MRPDeff : (row.MRPDiff != null ? row.MRPDiff : row['MRP Diff']);
+        if (altDiff != null && altDiff !== '' && altDiff !== 'NULL') row['MRP Deff'] = altDiff;
+    }
+    if (row['MRP Deff'] == null || row['MRP Deff'] === '' || row['MRP Deff'] === 'NULL') {
+        var orderRate = dispatchParseAmount(row['Order Rate']);
+        var dispatchRate = dispatchParseAmount(row.MRP);
+        var qty = dispatchParseAmount(row['Packing Qty']);
+        if (!qty) {
+            qty = dispatchParseAmount(row['Scan Qty']) + dispatchParseAmount(row['Manual Qty']);
+        }
+        row['MRP Deff'] = ((orderRate - dispatchRate) * qty).toFixed(2);
     }
     return row;
 }
@@ -1599,6 +1624,7 @@ async function StartDispatchCompleteTransit(Code, Mode, skipPermissionCheck, dis
 						"Manual Qty": "right;width:70px;",
 						"MRP": "right;min-width:120px;width:120px;",
                         "Order Rate": "right;min-width:100px;width:100px;",
+                        "MRP Deff": "right;min-width:100px;width:100px;",
                     };
                     const renameMap = {
                         "Item Name": G_ItemConfig[0].ItemNameHeader ? G_ItemConfig[0].ItemNameHeader : 'Item Name',
@@ -1755,7 +1781,7 @@ async function ViewDespatchTransit(Code, Mode) {
     $("#txtCreatepage").show();
     $("#txtheaderdiv").show();
     $("#dvIsDelete").hide();
-    $("#btnShowAll").hide();
+    $("#btnShowAll").show();
     applyPickingWorkflowChrome();
     $.ajax({
         url: `${appBaseURL}/api/OrderMaster/GetOrderDetailsForDispatch?Code=${Code}&Mode=${Mode}&DispatchMaster_Code=${G_DispatchMaster_Code}`,
@@ -1807,6 +1833,7 @@ async function ViewDespatchTransit(Code, Mode) {
                         "Packing Qty": "right;width:70px;",
                         "Manual Qty": "right;width:70px;",
                         "Order Rate": "right;min-width:100px;width:100px;",
+                        "MRP Deff": "right;min-width:100px;width:100px;",
                     };
                     const renameMap = {
                         "Item Name": G_ItemConfig[0].ItemNameHeader ? G_ItemConfig[0].ItemNameHeader : 'Item Name',
@@ -2017,7 +2044,7 @@ function ChangecolorTr() {
     if (G_UPDATEBOX == 'N') {
         rows.forEach((row) => {
             const tds = row.querySelectorAll('td');
-            const columnValue = tds[12]?.textContent.trim();
+            const columnValue = tds[13]?.textContent.trim();
             if (columnValue === 'GREEN') {
                 row.style.backgroundColor = '#07bb72';
 
@@ -2066,6 +2093,7 @@ function buildDispatchExcelRowsFromAllDetails(orderMaster, details, includeOrder
         if (itemNameHdr !== 'Item Name') delete row['Item Name'];
         if (includeOrderRate) {
             row['Order Rate'] = item['Order Rate'] != null ? item['Order Rate'] : 0;
+            row['MRP Deff'] = item['MRP Deff'] != null ? item['MRP Deff'] : 0;
         }
         return row;
     });
